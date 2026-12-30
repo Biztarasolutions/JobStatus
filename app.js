@@ -292,8 +292,8 @@
       if (more > 0) { const td = h('td', '', button(S.open.has(c.name) ? 'Show less' : 'Show ' + num(more) + ' more', () => { S.open.has(c.name) ? S.open.delete(c.name) : S.open.add(c.name); details(); })); td.colSpan = 4; body.append(h('tr', '', td)); }
     }
     if (!body.children.length) { const td = h('td', 'muted', 'No companies here.'); td.colSpan = 6; body.append(h('tr', '', td)); }
-    const R = data.target_roles.map(t => { const w = words(t), l = data.apps.filter(a => hits(a.role, w)); return { ...t, l, on: l.map(a => a.applied_on).sort().pop() }; }).sort((p, q) => q.l.length - p.l.length || p.name.localeCompare(q.name));
-    table('target-roles', R, r => [[r.l.length ? r.name : h('div', '', r.name, h('small', 'under', 'Not applied yet')), 'w b'], [num(r.l.length), 'n'], [num(r.l.filter(a => viewed(a, last) || contacted(a, last)).length), 'n'], [num(r.l.filter(a => a.ev.interviewed).length), 'n'], [r.on ? day(r.on) : '—', 'd'], [removeButton('target_roles', r), 'rm']], 'Add the first role you want.');
+    const sent = picked().filter(a => inRange(a.applied_on)), R = data.target_roles.map(t => { const w = words(t), l = sent.filter(a => hits(a.role, w)); return { ...t, l, on: l.map(a => a.applied_on).sort().pop() }; }).sort((p, q) => q.l.length - p.l.length || p.name.localeCompare(q.name));
+    table('target-roles', R, r => [[r.name, 'w b'], [num(r.l.length), 'n'], [num(r.l.filter(a => viewed(a, last) || contacted(a, last)).length), 'n'], [num(r.l.filter(a => a.ev.interviewed).length), 'n'], [r.on ? day(r.on) : '—', 'd'], [removeButton('target_roles', r), 'rm']], 'Add the first role you want.');
     $('target-said').replaceChildren(said, ...(undo ? [' ', button('Undo', () => { const u = undo; undo = null; change(u.kind, u.row); })] : []));
   }
 
