@@ -35,3 +35,6 @@ tr.sel td{background:var(--sel)}td button,td a{padding:0;min-height:0;border:0;b
 .tip{position:absolute;pointer-events:none;background:var(--deep);color:#fff;font-size:12.5px;padding:7px 10px;border-radius:9px;white-space:pre;z-index:3}
 #login:not([hidden]){display:grid;min-height:100vh;place-items:center;padding:20px}#login-form{width:100%;max-width:380px;display:grid;gap:14px;padding:30px;border-radius:20px}#login-form h1{font-size:26px}#login-form label{display:grid;gap:4px;font-weight:600;font-size:14.5px}#login-form button{background:var(--accent);color:#fff;border:0;font-weight:700}#login-error{color:var(--bad);font-size:14px}
 #message:not(:empty){margin-top:16px;padding:14px;border-radius:12px;background:var(--sel)}
+/* long tables scroll in their own box, so scrolling beside them moves the page */
+#details .scroll{max-height:min(520px,65vh);overflow:auto;scrollbar-gutter:stable}
+#details .scroll thead th{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:0 1px 0 var(--line)}
