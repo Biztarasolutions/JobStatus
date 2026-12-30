@@ -130,7 +130,6 @@
     const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, last) === 'Replied';
     const rr = l => l.length ? 100 * l.filter(done).length / l.length : null, per = len === 1 ? ' a day' : ' per ' + len + ' days', box = $('tiles'); box.replaceChildren();
     const count = l => f => l.filter(a => f(a, last)).length;
-    const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value);
     // compact tiles: icon, big number, change, line for the selected dates, a bar split by channel and one row per channel
     const el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
     const mark = (x, text, inv) => el('span', 'pill' + (x ? (x > 0) !== !!inv ? ' pos' : ' neg' : ''), (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '') + text), pts = (x, inv) => mark(x, Math.abs(x) + ' pts', inv), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%', withPct = (n, v) => { const e = el('span', 'v', n + ' '); if (v != null) e.append(el('small', '', '(' + whole0(v) + ')')); return e; };
@@ -209,15 +208,11 @@
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
     // of the applications sent in each period, how many got a response so far: the same rule as the tiles
-    const ch = $('channel').value, knownFrom = bucket(trackedFrom, g), YL = apps.filter(a => a.channel === 'LinkedIn');
-    const by = (l, f) => { const v = zero(), all = zero(); for (const a of l) if (a.applied_on >= cs) { const i = at.get(bucket(a.applied_on, g)); all[i]++; if (f(a, last)) v[i]++; } return [v, v.map((x, i) => all[i] ? num(x) + ' (' + whole0(100 * x / all[i]) + ')' : '0')]; };
-    const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ['LinkedIn: resume downloaded', 'var(--s6)', YL, resume], ['Referred: viewed', 'var(--s4)', apps.filter(isRef), viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
-      .map(([name, color, l, f]) => { const [v, tips] = by(l, f); return { name, color, tips, values: l === TA ? v.map((x, i) => keys[i] < knownFrom ? null : x) : v }; }).filter(s => s.values.some(Boolean));
-    $('c2').closest('.card').hidden = !s2.length;
-    hint('c2', trendText + 'Of the applications you sent in each ' + g + ', how many got a response. The bars on top show how many jobs you applied to, on their own scale.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
-    const sentBars = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) };
-    JobCharts.legend('c2-legend', [sentBars, ...s2]); JobCharts.draw('c2', { type: 'line', strip: sentBars, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
-
+    const sentBack = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) }, rejected = (a, x) => has(a, 'rejected', x);
+    const res = $('res').value, [resF, resL] = { viewed: [viewed, VA], resume: [resume, apps.filter(isRes)], contacted: [contacted, apps], shortlisted: [shortlisted, TA], rejected: [rejected, apps] }[res];
+    const s2 = CH.map(p => { const v = zero(), all = zero(); for (const a of resL) if (a.channel === p.ch && a.applied_on >= cs) { const i = at.get(bucket(a.applied_on, g)); all[i]++; if (resF(a, last)) v[i]++; } return { name: LABEL[p.ch], color: p.color, values: v, tips: v.map((x, i) => all[i] ? num(x) + ' (' + whole0(100 * x / all[i]) + ')' : '—') }; }).filter(s => s.values.some(Boolean));
+    hint('c2', trendText + 'Of the applications you sent in each ' + g + ', how many got this result so far. The soft line is the number you sent, on its own scale.' + (TA.length && cs < trackedFrom ? ' Naukri results are known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
+    JobCharts.legend('c2-legend', [sentBack, ...s2]); JobCharts.draw('c2', { type: 'bar', back: sentBack, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
     // when recruiters were active, by the date it happened and whenever the application was sent
     const what = $('act').value, dated = f => CH.map(p => [LABEL[p.ch], p.color, (f === resume || f === viewed || f === shortlisted ? VA : apps).filter(a => a.channel === p.ch).map(a => Object.values(a.ev).sort().find(x => f(a, x)))]);
@@ -227,7 +222,7 @@
     const act = keys.map((_, i) => s8.reduce((t, s) => t + s.values[i], 0)), top = Math.max(0, ...act), best = act.flatMap((v, i) => top && v === top ? [short(keys[i], g)] : []);
     $('c8-top').textContent = top ? 'Busiest: ' + best.slice(0, 2).join(', ') + (best.length > 2 ? ' and ' + (best.length - 2) + ' more' : '') + ' (' + num(top) + ')' : '';
     hint('c8', trendText + 'Number of ' + unit + ' by the ' + g + ' they happened, also for applications sent earlier.' + (what !== 'rounds' && what !== 'reached' && TA.length && cs < trackedFrom ? ' Naukri is known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
-    JobCharts.legend('c8-legend', s8); JobCharts.draw('c8', { type: 'bar', labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num });
+    JobCharts.legend('c8-legend', [sentBack, ...s8]); JobCharts.draw('c8', { type: 'bar', back: sentBack, labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num });
 
     // recruiters per month
     const mk = keysFor(ys, d, 'month'), yM = msgs.filter(m => m.received_on >= ys), cnt = f => mk.map(k => yM.filter(m => f(m) && bucket(m.received_on, 'month') === k).length);
@@ -302,7 +297,7 @@
   $('next').onclick = () => { const n = span(S.from, S.date), b = clamp(add(S.date, n)); show(add(b, 1 - n), b); };
   $('from').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x, x > S.date ? x : S.date) : render(); };
   $('date').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x < S.from ? x : S.from, x) : render(); };
-  $('channel').onchange = $('by').onchange = $('fit').onchange = $('act').onchange = render;
+  $('channel').onchange = $('by').onchange = $('fit').onchange = $('act').onchange = $('res').onchange = render;
   $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
   for (const id of ['msg-status', 'msg-kind', 'app-status']) $(id).onchange = () => { S.msgs = 50; S.apps = 100; details(); };
   for (const id of ['msg-search', 'search']) $(id).oninput = () => details();
