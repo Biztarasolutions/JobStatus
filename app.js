@@ -124,11 +124,11 @@
     const d = S.date, from = S.from, len = span(from, d), apps = picked().filter(a => a.applied_on <= d);
     const now = apps.filter(a => a.applied_on >= from), allDays = span(first, d), appSpan = Math.max(len, span(firstApp, d)), whole = from <= first;
     $('since').textContent = 'Naukri insights start on ' + day(trackedFrom) + ($('fit').value && first < trackedFrom ? '. Older Naukri applications are left out here, because their job titles are not known' : '') + '.';
-    const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, d)).length / l.length : null;
+    const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, last)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
-    const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
+    const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, last) === 'Replied';
     const rr = l => l.length ? 100 * l.filter(done).length / l.length : null, per = len === 1 ? ' a day' : ' per ' + len + ' days', box = $('tiles'); box.replaceChildren();
-    const count = l => f => l.filter(a => f(a, d)).length;
+    const count = l => f => l.filter(a => f(a, last)).length;
     const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value);
     // compact tiles: icon, big number, change, line for the selected dates, a bar split by channel and one row per channel
     const el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -162,9 +162,9 @@
       const grow = (n, a) => { const b = a * len / days, x = !n && b < .5 ? 0 : b ? Math.round(100 * (n / b - 1)) : 0; return [mark(x, num(Math.abs(x)) + '%'), whole ? '' : '. Average ' + one(b) + per]; }, [pill, tip] = grow(total, all);
       compact({ ...o, big: num(total), pill: whole ? null : pill, tip: tip.slice(2), line: spark(events, what), rows: rows.filter(p => p.all).map(p => { const [g, t] = grow(p.n, p.all); return { ...p, tip: (p.full || p.name) + ': ' + num(p.n) + t, cells: [el('span', 'v', num(p.n)), whole ? '' : g] }; }) });
     };
-    // one rule everywhere: of the applications sent in these dates, how many were viewed, contacted and so on by the To date
+    // one rule everywhere: of the applications sent in these dates, how many were viewed, contacted and so on, with their latest result. The dates only decide which applications are included
     const rateTile = ({ f, list, all, word, inv, note = {}, ...o }) => {
-      const r = rate(list, f), b = rate(all, f), hit = list.filter(a => f(a, d)), of = num(hit.length) + ' of ' + num(list.length);
+      const r = rate(list, f), b = rate(all, f), hit = list.filter(a => f(a, last)), of = num(hit.length) + ' of ' + num(list.length);
       compact({ ...o, big: r == null ? '—' : whole0(r), pill: whole || r == null || b == null ? null : pts(Math.round(r - b), inv), tip: r == null ? '' : 'Actual ' + pct(r) + ', average ' + pct(b), line: spark(hit.map(a => [a.applied_on, 1]), word + ', by the date you applied,'), chip: list.length ? of : '', chipTip: of + ' applications sent in these dates',
         rows: CH.map(p => ({ ...p, L: list.filter(a => a.channel === p.ch), A: all.filter(a => a.channel === p.ch)})).map(p => ({ ...p, n: count(p.L)(f) })).filter(p => p.A.length).map(p => { const a = rate(p.L, f), z = rate(p.A, f);
           return { ...p, tip: LABEL[p.ch] + ': ' + (a == null ? 'No applications sent in these dates' : num(p.n) + ' of ' + num(p.L.length) + ' sent in these dates, ' + pct(a) + (whole ? '' : '. Average ' + pct(z))) + (note[p.ch] || ''), cells: [a == null ? el('span', 'v', '—') : withPct(num(p.n), a), whole ? '' : a == null || z == null ? el('span', '') : pts(Math.round(a - z), inv)] }; }) });
@@ -207,9 +207,9 @@
     hint('c1', trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : ''));
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
-    // of the applications sent in each period, how many got a response by the To date: the same rule as the tiles
+    // of the applications sent in each period, how many got a response so far: the same rule as the tiles
     const ch = $('channel').value, knownFrom = bucket(trackedFrom, g), YL = apps.filter(a => a.channel === 'LinkedIn');
-    const by = (l, f) => { const v = zero(), all = zero(); for (const a of l) if (a.applied_on >= cs) { const i = at.get(bucket(a.applied_on, g)); all[i]++; if (f(a, d)) v[i]++; } return [v, v.map((x, i) => all[i] ? num(x) + ' (' + whole0(100 * x / all[i]) + ')' : '0')]; };
+    const by = (l, f) => { const v = zero(), all = zero(); for (const a of l) if (a.applied_on >= cs) { const i = at.get(bucket(a.applied_on, g)); all[i]++; if (f(a, last)) v[i]++; } return [v, v.map((x, i) => all[i] ? num(x) + ' (' + whole0(100 * x / all[i]) + ')' : '0')]; };
     const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ['LinkedIn: resume downloaded', 'var(--s6)', YL, resume], ['Referred: viewed', 'var(--s4)', apps.filter(isRef), viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
       .map(([name, color, l, f]) => { const [v, tips] = by(l, f); return { name, color, tips, values: l === TA ? v.map((x, i) => keys[i] < knownFrom ? null : x) : v }; }).filter(s => s.values.some(Boolean));
     $('c2').closest('.card').hidden = !s2.length;
@@ -217,6 +217,14 @@
     const sentBars = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) };
     JobCharts.legend('c2-legend', [sentBars, ...s2]); JobCharts.draw('c2', { type: 'line', strip: sentBars, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
+
+    // when recruiters opened applications, by the date of the view and whenever the application was sent
+    const seenOn = a => Object.values(a.ev).sort().find(x => viewed(a, x));
+    const s8 = [['Naukri', 'var(--s1)', TA], ['LinkedIn', 'var(--s5)', YL], ['Referred', 'var(--s4)', apps.filter(isRef)]].map(([name, color, l]) => { const v = zero(); for (const a of l) { const on = seenOn(a); if (on && on >= cs && on <= d) v[at.get(bucket(on, g))]++; } return { name, color, values: v }; }).filter(s => s.values.some(Boolean));
+    const act = keys.map((_, i) => s8.reduce((t, s) => t + s.values[i], 0)), top = Math.max(0, ...act);
+    $('c8').closest('.card').hidden = !s8.length; $('c8-top').textContent = top ? 'Busiest: ' + act.flatMap((v, i) => v === top ? [short(keys[i], g)] : []).slice(0, 2).join(', ') + ' (' + num(top) + ')' : '';
+    hint('c8', trendText + 'Views by the ' + g + ' they happened, also of applications sent earlier.' + (TA.length && cs < trackedFrom ? ' Naukri views are known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
+    JobCharts.legend('c8-legend', s8); JobCharts.draw('c8', { type: 'bar', labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num });
 
     // recruiters per month
     const mk = keysFor(ys, d, 'month'), yM = msgs.filter(m => m.received_on >= ys), cnt = f => mk.map(k => yM.filter(m => f(m) && bucket(m.received_on, 'month') === k).length);
@@ -259,7 +267,7 @@
     }, 'No interviews in these dates.');
 
     const open = s => s === 'Not replied', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
-    const base = data.messages.filter(m => inRange(m.received_on) && through(m)).map(m => ({ ...m, st: msgStatus(m, d) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
+    const base = data.messages.filter(m => inRange(m.received_on) && through(m)).map(m => ({ ...m, st: msgStatus(m, last) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
     const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied' ? ['Replied', 'Applied'] : want === 'Not relevant' ? ['Not relevant'] : ['Not replied', 'Not applied']).includes(m.st)) && (!q || [m.sender, m.company, m.subject, m.source].join(' ').toLowerCase().includes(q)));
     $('msg-note').textContent = num(openNow.length) + ' relevant emails and messages in these dates without your reply. Only a reply sent from Gmail counts as replied.';
     table('msgs', cut('msgs-more', ms, 'msgs', 100), m => {
@@ -270,9 +278,9 @@
       return [[day(m.received_on), 'd'], [from, 'w'], [m.subject, 'w'], [m.kind === 'Email' ? two(m.topic, m.source === 'Naukri' ? 'Naukri' : m.source === 'Referral' ? 'Referred' : m.source === 'Email' ? 'Others' : 'Others, ' + m.source) : m.kind, 'd'], [st, 'd'], [a, 'd']];
     }, 'No messages match.');
 
-    const latest = new Map(); for (const s of data.status) { if (s.status_date > d) break; const p = latest.get(s.application_id) || {}; latest.set(s.application_id, { applicants: s.applicants ?? p.applicants, opened: s.opened ?? p.opened }); }
+    const latest = new Map(); for (const s of data.status) { const p = latest.get(s.application_id) || {}; latest.set(s.application_id, { applicants: s.applicants ?? p.applicants, opened: s.opened ?? p.opened }); }
     const aq = $('search').value.trim().toLowerCase(), as = $('app-status').value;
-    const list = picked().filter(a => inRange(a.applied_on)).map(a => { const [st, since] = statusOf(a, d); return { ...a, st, since, ...latest.get(a.id) }; })
+    const list = picked().filter(a => inRange(a.applied_on)).map(a => { const [st, since] = statusOf(a, last); return { ...a, st, since, ...latest.get(a.id) }; })
       .filter(a => (!as || a.st === as) && (!aq || [a.company, a.role, a.location].join(' ').toLowerCase().includes(aq))).reverse();
     const hiddenDaily = sumDaily(S.from, d);
     $('apps-note').textContent = num(list.length) + ' in these dates.' + (hiddenDaily ? ' Naukri no longer lists the ' + num(hiddenDaily) + ' jobs you applied to in these dates before ' + day(trackedFrom) + ', so only their daily counts are kept.' : '') + ' Naukri-Company, LinkedIn, Referred and Others applications show a status only when an email arrives.';
