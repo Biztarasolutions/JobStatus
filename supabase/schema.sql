@@ -155,6 +155,27 @@ begin
   end loop;
 end $$;
 
+-- Companies and roles you want. The page can add and remove rows here, so signed-in viewers may write.
+--   match: other spellings, separated by commas. One that starts with a minus is a different company.
+create table if not exists public.target_companies (
+  name     text primary key check (char_length(name) between 1 and 80),
+  match    text,
+  note     text,
+  added_on date not null default current_date
+);
+create table if not exists public.target_roles (like public.target_companies including all);
+do $$
+declare t text;
+begin
+  foreach t in array array['target_companies','target_roles'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert, delete on public.%I to authenticated', t);
+    execute format('drop policy if exists viewer_all on public.%I', t);
+    execute format('create policy viewer_all on public.%I for all to authenticated using ((select private.is_viewer())) with check ((select private.is_viewer()))', t);
+  end loop;
+end $$;
+
 drop table if exists public.message_marks;   -- from an earlier version
 
 -- Large loads: import a CSV here, then run

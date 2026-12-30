@@ -41,3 +41,5 @@ Interview rounds count as attended unless they were moved or you wrote that you 
 For a large load, import a CSV with the columns `id` and `payload` into `private.sync_inbox`, then run `select private.sync_job_status(payload::jsonb) from private.sync_inbox order by id;` and empty the table.
 
 `todo` is the full list of open items. Any item left out is closed on that date.
+
+Details has six tabs: To do, Applications, Targets, Messages, Interviews and Day by day. Targets lists the companies and roles you want, from `target_companies` and `target_roles`. You can add and remove them on the page.
