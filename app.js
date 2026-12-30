@@ -151,13 +151,13 @@
     tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, '');
     {   // short: total and growth on the left, the share of each channel against its average share on the right
       const c = box.lastElementChild, left = document.createElement('div'), right = document.createElement('div'), wrap = document.createElement('div'), growth = c.querySelector('.cmp'), add2 = (t, cls, tip) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; if (tip) e.title = tip; right.append(e); };
-      c.lastElementChild.remove(); if (growth) { const a = growth.querySelector('span'); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; growth.replaceChildren(a || ''); }
+      c.lastElementChild.remove(); if (growth) { const a = growth.querySelector('span'); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; const g = Math.round(100 * (sent * appSpan / (sentAll * len) - 1)); if (a) { a.className = g > 0 ? 'up' : g < 0 ? 'down' : ''; a.textContent = g ? (g > 0 ? '▲ ' : '▼ ') + num(Math.abs(g)) + '%' : 'Same as average'; } growth.replaceChildren(a || ''); }
       left.append(...[...c.children].slice(1)); wrap.className = 'mix'; right.className = 'shares' + (whole ? ' plain' : '');
       const n = (l, c, a) => l.filter(x => x.channel === c).length + (c === 'Naukri' ? sumDaily(a, d) : 0);
       const parts = Object.entries({ Naukri: 'Naukri', 'Naukri Direct': 'N-Comp', LinkedIn: 'LinkedIn', Referred: 'Ref', Others: 'Others' }).map(([c, short]) => ({ c, short, now: n(now, c, from), all: n(apps, c, first) })).filter(p => p.all);
       if (sent && parts.length > 1) {
-        add2('', '', ''); add2('Share', 'h'); if (!whole) add2('vs avg', 'h');
-        for (const p of parts) { const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = a - b, tip = LABEL[p.c] + ': ' + num(p.now) + ' of ' + num(sent) + (whole ? '' : '. Average share ' + pct(b)); add2(p.short, 'l', tip); add2(pct(a), 'v', tip); if (!whole) add2(Math.abs(x) < .05 ? 'same' : (x > 0 ? '▲ ' : '▼ ') + one(Math.abs(x)), 'd', tip); }
+        add2('', '', ''); add2('Share', 'h'); if (!whole) add2('');
+        for (const p of parts) { const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = a - b, tip = LABEL[p.c] + ': ' + num(p.now) + ' of ' + num(sent) + (whole ? '' : '. Average share ' + pct(b)); add2(p.short, 'l', tip); add2(pct(a), 'v', tip); if (!whole) add2(Math.abs(x) < .05 ? 'same' : (x > 0 ? '▲ ' : '▼ ') + one(Math.abs(x)) + ' pts', 'd', tip); }
       }
       wrap.append(left, right); c.append(wrap);
     }
