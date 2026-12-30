@@ -11,7 +11,7 @@
   const span = (a, b) => Math.round((utc(b) - utc(a)) / DAY) + 1, step = (k, g) => g === 'day' ? add(k, 1) : g === 'month' ? bucket(add(k, 32), g) : add(k, 7);
   const keysFor = (a, b, g) => { const o = []; for (let k = bucket(a, g); k <= b; k = step(k, g)) o.push(k); return o; };
   // from and date are the first and last day shown
-  const S = { from: null, date: null, page: 'summary', grain: 'month', msgs: 50, apps: 50, days: 30, tab: 'todo', stage: '', target: '', open: new Set() };
+  const S = { from: null, date: null, page: 'summary', grain: 'month', msgs: 50, apps: 100, days: 30, did: 50, target: '', open: new Set() };
   let data = null, firstApp = null, first = null, last = null, userId = null, trackedFrom = null;
 
   const clamp = x => x < first ? first : x > last ? last : x, rangeText = () => S.from === S.date ? day(S.date) : day(S.from) + ' to ' + day(S.date);
@@ -44,8 +44,8 @@
     if (!dates.length) { $('message').textContent = 'No data to show. Either nothing is saved yet, or this account is not on the viewer list.'; return; }
     first = dates[0]; last = dates[dates.length - 1]; firstApp = [...data.apps.map(a => a.applied_on), ...data.daily.map(r => r.applied_on)].sort()[0] || first; trackedFrom = data.apps.filter(a => a.tracked).map(a => a.applied_on).sort()[0] || last;
     $('message').textContent = ''; $('bar').hidden = false; for (const i of ['from', 'date']) { $(i).min = first; $(i).max = last; }
-    const [p, a, b, tab] = location.hash.slice(1).split('/'), ok = x => /^\d{4}-\d\d-\d\d$/.test(x || '') && x >= first && x <= last;
-    S.page = p === 'details' ? 'details' : 'summary'; if (tab && [...$('tabs').children].some(x => x.dataset.t === tab)) S.tab = tab; S.date = ok(b) ? b : last; S.from = ok(a) && ok(b) && a <= b ? a : clamp(add(S.date, -29));
+    const [p, a, b] = location.hash.slice(1).split('/'), ok = x => /^\d{4}-\d\d-\d\d$/.test(x || '') && x >= first && x <= last;
+    S.page = p === 'details' ? 'details' : 'summary'; S.date = ok(b) ? b : last; S.from = ok(a) && ok(b) && a <= b ? a : clamp(add(S.date, -29));
     render();
   }
 
@@ -110,7 +110,7 @@
   const button = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
 
   function render() {
-    history.replaceState(null, '', '#' + S.page + '/' + S.from + '/' + S.date + (S.page === 'details' ? '/' + S.tab : ''));
+    history.replaceState(null, '', '#' + S.page + '/' + S.from + '/' + S.date);
     $('from').value = S.from; $('date').value = S.date; $('prev').disabled = S.from <= first; $('next').disabled = S.date >= last;
     for (const p of ['summary', 'details']) { $(p).hidden = S.page !== p; S.page === p ? $('tab-' + p).setAttribute('aria-current', 'page') : $('tab-' + p).removeAttribute('aria-current'); }
     for (const b of $('grain').children) { b.setAttribute('aria-pressed', String(b.dataset.g === S.grain)); }
@@ -249,12 +249,10 @@
     for (const [id, rows] of [['c5b', found], ['c5c', fitting]]) { $(id).closest('.scroll').hidden = rows.length < 2; table(id, rows, cells4, ''); }
   }
 
-  // ---- page 2: one tab at a time
+  // ---- page 2
   const cut = (id, rows, key, stepBy) => { $(id).hidden = rows.length <= S[key]; $(id).onclick = () => { S[key] += stepBy; details(); }; return rows.slice(0, S[key]); };
+
   const h = (t, cls, ...kids) => { const e = document.createElement(t); if (cls) e.className = cls; e.append(...kids.filter(k => k != null && k !== '')); return e; };
-  const link = (text, href) => { const a = h('a', '', text); a.target = '_blank'; a.rel = 'noopener'; a.href = href; return a; };
-  const face = name => { const s = String(name || '?').replace(/[^\p{L}\p{N}]/gu, ''), e = h('span', 'face f' + ([...s].reduce((t, c) => t + c.charCodeAt(0), 0) % 5), (s[0] || '?').toUpperCase()); e.setAttribute('aria-hidden', 'true'); return e; };
-  const list = (id, rows, make, empty) => $(id).replaceChildren(...(rows.length ? rows.map(make) : [h('p', 'muted none-yet', empty)]));
   const chips = (id, items, now, pick) => $(id).replaceChildren(...items.map(([v, name, n]) => { const b = h('button', '', name, h('b', '', num(n))); b.type = 'button'; b.setAttribute('aria-pressed', String(v === now)); b.onclick = () => pick(v); return b; }));
   const tone = st => ['Interviewed', 'Shortlisted', 'Contacted', 'Resume viewed', 'Viewed', 'Offer', 'Scheduled', 'Waiting for the result'].includes(st) ? 'good' : st.startsWith('Not selected') ? 'bad' : 'none';
 
@@ -287,7 +285,7 @@
     const body = $('target-companies'); body.replaceChildren();
     for (const c of C.filter(c => !S.target || (S.target === 'yes') === !!c.rows.length)) {
       const shown = S.open.has(c.name) ? c.rows : c.rows.slice(0, 3), more = c.rows.length - 3, span = Math.max(1, shown.length + (more > 0 ? 1 : 0));
-      const first1 = () => { const td = h('td', 'co', h('div', 'who', face(c.name), h('div', '', h('b', '', c.name), c.rows.length ? h('small', '', num(c.rows.length) + (c.rows.length === 1 ? ' application' : ' applications')) : null))); td.rowSpan = span; return td; };
+      const first1 = () => { const td = h('td', 'co', h('div', 'who', h('div', '', h('b', '', c.name), c.rows.length ? h('small', '', num(c.rows.length) + (c.rows.length === 1 ? ' application' : ' applications')) : null))); td.rowSpan = span; return td; };
       const last1 = () => { const td = h('td', 'rm', removeButton('target_companies', c)); td.rowSpan = span; return td; };
       if (!c.rows.length) { const st = h('td', '', tag('Not applied yet', 'none'), c.note ? h('small', 'under', c.note) : null); st.colSpan = 4; body.append(h('tr', 'top1', first1(), st, last1())); continue; }
       shown.forEach((r, n) => { const tr = h('tr', n ? '' : 'top1', n ? null : first1(), h('td', 'w', r.role), h('td', 'd', day(r.on)), h('td', '', r.ch), h('td', '', tag(r.st, tone(r.st)), r.since || r.why ? h('small', 'under', r.why || 'Since ' + day(r.since)) : null), n ? null : last1()); body.append(tr); });
@@ -300,61 +298,55 @@
   }
 
   function details() {
-    const d = S.date, n = {};
-    const todo = data.todo.filter(t => t.opened_on <= d && (!t.closed_on || t.closed_on > d)), ORDER = ['Answer needed', 'Apply yourself', 'Follow up']; n.todo = todo.length;
-    const lastDate = i => (i.end || i.seen[i.seen.length - 1]).held_on, ints = interviews().filter(intInRange).sort((a, b) => lastDate(b).localeCompare(lastDate(a))); n.interviews = ints.length;
-    const open = s => s === 'Not replied', base = data.messages.filter(m => inRange(m.received_on) && through(m)).map(m => ({ ...m, st: msgStatus(m, last) })).reverse(); n.messages = base.filter(m => m.kind === 'Email' && open(m.st)).length;
-    n.targets = data.target_companies.length;
+    const d = S.date; targets();
+    table('todo', data.todo.filter(t => t.opened_on <= d && (!t.closed_on || t.closed_on > d)), t => [[t.kind, 'd'], [t.item, 'w'], [t.detail, 'w'], [day(t.opened_on), 'd']], 'Nothing was open on ' + day(d) + '.');
 
-    // jobs applied to in these dates, plus older ones where a recruiter did something in these dates. A stage means "got this far", so a contacted job is also a viewed one
-    const STEP = { Viewed: viewed, 'Resume viewed': resume, Contacted: contacted, Shortlisted: shortlisted, Interviewed: (a, x) => has(a, 'interviewed', x), 'Not selected': (a, x) => has(a, 'rejected', x) };
-    const aq = $('search').value.trim().toLowerCase(), pool = picked().filter(a => !aq || [a.company, a.role, a.location].join(' ').toLowerCase().includes(aq));
-    const forStage = as => { const step = STEP[as], out = []; for (const a of pool) { const sent = inRange(a.applied_on), on = Object.values(a.ev).sort(), acts = step ? [on.find(x => step(a, x))].filter(x => x && inRange(x)) : on.filter(inRange); if ((sent || acts.length) && (!step || step(a, last))) out.push({ a, sent, key: [sent ? a.applied_on : '', ...acts].sort().pop() }); } return out; };
-    const stages = new Map(['', ...Object.keys(STEP)].map(s => [s, forStage(s)])); n.applications = stages.get('').filter(r => r.sent).length;
+    const two = (a, b) => { const e = document.createElement('div'), s = document.createElement('small'); e.append(a); if (b) { s.textContent = b; e.append(document.createElement('br'), s); } return e; };
+    const lastDate = i => (i.end || i.seen[i.seen.length - 1]).held_on, ints = interviews().filter(intInRange).sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
+    table('ints', ints, i => {
+      const l = document.createElement('div');
+      i.seen.forEach((r, n) => { if (n) l.append(document.createElement('br')); l.append((r.round_no ? r.round_no + '. ' : '') + r.label + ', ' + day(r.held_on) + (r.attended ? '' : ' (not attended)')); if (r.moved_from) { const s = document.createElement('small'); s.textContent = ' moved from ' + short(r.moved_from); l.append(s); } });
+      return [[i.company, 'w'], [i.role, 'w'], [two(LABEL[i.channel], i.applied_on ? 'Applied ' + day(i.applied_on) : i.via), 'w'], [l, 'w'], [num(i.went.length), 'n'], [i.end ? day(i.end.held_on) : '—', 'd'], [two(tag(i.st, i.cls), i.why), 'w']];
+    }, 'No interviews in these dates.');
 
-    for (const b of $('tabs').children) { const k = b.dataset.t, c = b.querySelector('b'); b.setAttribute('aria-selected', String(k === S.tab)); if (c) c.textContent = num(n[k]); $('t-' + k).hidden = k !== S.tab; }
-    if (S.tab === 'targets') return targets();
+    const open = s => s === 'Not replied', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
+    const base = data.messages.filter(m => inRange(m.received_on) && through(m)).map(m => ({ ...m, st: msgStatus(m, last) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
+    const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied' ? ['Replied', 'Applied'] : want === 'Not relevant' ? ['Not relevant'] : ['Not replied', 'Not applied']).includes(m.st)) && (!q || [m.sender, m.company, m.subject, m.source].join(' ').toLowerCase().includes(q)));
+    $('msg-note').textContent = num(openNow.length) + ' to answer';
+    table('msgs', cut('msgs-more', ms, 'msgs', 100), m => {
+      const from = document.createElement('div'), s = document.createElement('small'); from.append(m.sender || '—'); if (m.company && m.company !== m.sender) { s.textContent = m.company; from.append(document.createElement('br'), s); }
+      const a = document.createElement('a'); a.textContent = 'Open'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://mail.google.com/mail/#all/' + encodeURIComponent(m.id);
+      const st = document.createElement('div'); st.append(tag(m.st, open(m.st) ? 'bad' : ['Replied', 'Applied'].includes(m.st) ? 'good' : 'none'));
+      if (m.st === 'Replied' && m.followed_up_on && m.followed_up_on <= d) { const n = document.createElement('small'); n.textContent = 'They wrote again ' + day(m.followed_up_on); st.append(document.createElement('br'), n); }
+      return [[day(m.received_on), 'd'], [from, 'w'], [m.subject, 'w'], [m.kind === 'Email' ? two(m.topic, m.source === 'Naukri' ? 'Naukri' : m.source === 'Referral' ? 'Referred' : m.source === 'Email' ? 'Others' : 'Others, ' + m.source) : m.kind, 'd'], [st, 'd'], [a, 'd']];
+    }, 'No messages match.');
 
-    if (S.tab === 'todo') return list('todo', todo.sort((p, q) => ((ORDER.indexOf(p.kind) + 9) % 9) - ((ORDER.indexOf(q.kind) + 9) % 9) || q.opened_on.localeCompare(p.opened_on)), t => {
-      const k = Math.max(0, ORDER.indexOf(t.kind) + 1);
-      return h('article', 'item todo k' + k, h('span', 'sign k' + k, ['–', '?', '↗', '↩'][k]), h('div', 'grow', h('b', '', t.item), h('p', '', t.detail), h('small', '', 'Open since ' + day(t.opened_on))), h('span', 'tag k' + k, t.kind));
-    }, 'Nothing was open on ' + day(d) + '.');
+    // everything recruiters did in these dates, whenever the application was sent
+    const DID = { viewed: ['Viewed', 'Viewed your application'], resume_viewed: ['Resume viewed', 'Viewed or downloaded your resume'], contact_viewed: ['Contacted', 'Opened your contact details'], emailed: ['Contacted', 'Emailed you'], shortlisted: ['Shortlisted', 'Shortlisted you'], interviewed: ['Interviewed', 'First interview'], rejected: ['Not selected', 'Did not select you'] }, wantDid = $('did-kind').value, did = [];
+    for (const a of picked()) { const by = new Map(); for (const k in DID) { const x = a.ev[k]; if (x && inRange(x) && !(k === 'viewed' && a.channel === 'Referred' && wantDid !== 'Viewed')) by.set(x, [...(by.get(x) || []), k]); } const first1 = [a.ev.contact_viewed, a.ev.emailed, a.ev.interviewed].filter(Boolean).sort()[0]; for (const [x, ks] of by) if (!wantDid || (wantDid === 'Contacted' ? x === first1 : ks.some(k => DID[k][0] === wantDid))) did.push({ a, x, ks }); }
+    did.sort((p, q) => q.x.localeCompare(p.x) || q.a.applied_on.localeCompare(p.a.applied_on));
+    $('did-note').textContent = num(did.length) + (did.length === 1 ? ' update' : ' updates') + ' in these dates, also for jobs you applied to earlier.';
+    table('did', cut('did-more', did, 'did', 100), ({ a, x, ks }) => [[day(x), 'd'], [ks.map(k => DID[k][1]).join(', '), 'w'], [a.company, 'w'], [roleCell(a), 'w'], [LABEL[a.channel], 'w'], [day(a.applied_on), 'd']], 'Nothing in these dates.');
 
-    if (S.tab === 'interviews') return list('ints', ints, i => h('article', 'item int', face(i.company), h('div', 'grow', h('div', 'line', h('b', '', i.company), tag(i.st, i.cls)), h('p', '', i.role || ''), h('small', '', LABEL[i.channel] + (i.applied_on ? ', applied ' + day(i.applied_on) : i.via ? ', ' + i.via : '')),
-      h('ol', 'rounds', ...i.seen.map(r => h('li', r.attended ? '' : 'off', h('b', '', (r.round_no ? r.round_no + '. ' : '') + r.label), h('small', '', day(r.held_on) + (r.attended ? '' : ', not attended') + (r.moved_from ? ', moved from ' + short(r.moved_from) : ''))))), i.why ? h('small', '', i.why) : null)), 'No interviews in these dates.');
+    const latest = new Map(); for (const s of data.status) { const p = latest.get(s.application_id) || {}; latest.set(s.application_id, { applicants: s.applicants ?? p.applicants, opened: s.opened ?? p.opened }); }
+    const aq = $('search').value.trim().toLowerCase(), as = $('app-status').value;
+    // jobs applied to in these dates, plus older ones where a recruiter did something in these dates. A status means "got this far", so a contacted job is also a viewed one
+    const step = { Viewed: viewed, 'Resume viewed': resume, Contacted: contacted, Shortlisted: shortlisted, Interviewed: (a, x) => has(a, 'interviewed', x), 'Not selected': (a, x) => has(a, 'rejected', x) }[as];
+    const list = picked().map(a => { const on = Object.values(a.ev).sort(), sent = inRange(a.applied_on), acts = step ? [on.find(x => step(a, x))].filter(x => x && inRange(x)) : on.filter(inRange); if (!sent && !acts.length) return null;
+      const [st, since] = statusOf(a, last); return { ...a, st, since, sent, key: [sent ? a.applied_on : '', ...acts].sort().pop(), ...latest.get(a.id) }; })
+      .filter(a => a && (!as || (step ? step(a, last) : a.st === as)) && (!aq || [a.company, a.role, a.location].join(' ').toLowerCase().includes(aq))).sort((p, q) => q.key.localeCompare(p.key) || p.sent - q.sent);
+    const hiddenDaily = sumDaily(S.from, d);
+    $('apps-note').textContent = num(list.filter(a => a.sent).length) + ' applied in these dates' + (list.some(a => !a.sent) ? ', ' + num(list.filter(a => !a.sent).length) + ' applied earlier with news in these dates.' : '.') + (hiddenDaily ? ' Naukri no longer lists the ' + num(hiddenDaily) + ' jobs you applied to in these dates before ' + day(trackedFrom) + ', so only their daily counts are kept.' : '');
+    table('apps', cut('apps-more', list, 'apps', 200), a => [[a.company, 'w'], [roleCell(a), 'w'], [a.location, 'w'], [a.sent ? day(a.applied_on) : two(day(a.applied_on), 'Applied earlier'), 'd'], [a.channel === 'Naukri' ? (a.invited ? 'Naukri Easy Apply, invited' : 'Naukri Easy Apply') : a.channel === 'Others' ? 'Others: ' + a.source.toLowerCase() : LABEL[a.channel], 'w'], [a.sent_by], [tag(a.st, ['Interviewed', 'Shortlisted', 'Contacted', 'Resume viewed', 'Viewed'].includes(a.st) ? 'good' : a.st === 'Not selected' ? 'bad' : 'none')], [a.since ? day(a.since) : '—', 'd'], [num(a.applicants), 'n'], [num(a.opened), 'n']], 'No applications match.');
 
-    if (S.tab === 'messages') {
-      const q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
-      const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied' ? ['Replied', 'Applied'] : want === 'Not relevant' ? ['Not relevant'] : ['Not replied', 'Not applied']).includes(m.st)) && (!q || [m.sender, m.company, m.subject, m.source].join(' ').toLowerCase().includes(q)));
-      return list('msgs', cut('msgs-more', ms, 'msgs', 100), m => { const via = m.kind !== 'Email' ? m.kind : m.source === 'Naukri' ? 'Email from Naukri' : m.source === 'Referral' ? 'Referred' : m.source === 'Email' ? m.topic : m.source;
-        return h('article', 'item', face(m.sender), h('div', 'grow', h('div', 'line', h('b', '', m.sender || '—'), m.company && m.company !== m.sender ? h('small', '', m.company) : null), h('p', '', m.subject || ''), h('small', '', day(m.received_on) + ' · ' + via + (m.st === 'Replied' && m.followed_up_on && m.followed_up_on <= d ? ' · They wrote again ' + day(m.followed_up_on) : ''))), h('div', 'end', tag(m.st, open(m.st) ? 'bad' : ['Replied', 'Applied'].includes(m.st) ? 'good' : 'none'), link('Open', 'https://mail.google.com/mail/#all/' + encodeURIComponent(m.id)))); }, 'No messages match.');
-    }
-
-    if (S.tab === 'applications') {
-      const latest = new Map(); for (const s of data.status) { const p = latest.get(s.application_id) || {}; latest.set(s.application_id, { applicants: s.applicants ?? p.applicants, opened: s.opened ?? p.opened }); }
-      chips('stages', [...stages].map(([s, l]) => [s, s || 'All', l.length]), S.stage, v => { S.stage = v; S.apps = 50; details(); });
-      const rows = stages.get(S.stage).sort((p, q) => q.key.localeCompare(p.key) || p.sent - q.sent), older = rows.filter(r => !r.sent).length, hiddenDaily = sumDaily(S.from, d);
-      $('apps-note').textContent = [older ? num(older) + ' applied earlier, with news in these dates.' : '', hiddenDaily ? 'Naukri no longer lists the ' + num(hiddenDaily) + ' jobs you applied to before ' + day(trackedFrom) + '. Only their daily counts are kept.' : ''].filter(Boolean).join(' ');
-      const DID = { viewed: 'Viewed your application', resume_viewed: 'Viewed or downloaded your resume', contact_viewed: 'Opened your contact details', emailed: 'Emailed you', shortlisted: 'Shortlisted you', interviewed: 'First interview', rejected: 'Did not select you' };
-      return list('apps', cut('apps-more', rows, 'apps', 100), ({ a, sent }) => {
-        const [st] = statusOf(a, last), far = [true, viewed(a, last) || contacted(a, last), contacted(a, last), shortlisted(a, last), has(a, 'interviewed', last)], reach = far.lastIndexOf(true) + 1, c = latest.get(a.id) || {};
-        const on = Object.values(a.ev).sort().pop(), news = on ? Object.keys(DID).filter(k => a.ev[k] === on && !(k === 'viewed' && a.channel === 'Referred')).map(k => DID[k]).join(', ') + ' on ' + day(on) : '';
-        const steps = h('span', 'steps' + (st === 'Not selected' ? ' no' : ''), ...far.map((x, k) => h('i', k < reach ? 'on' : ''))); steps.title = 'Steps: sent, viewed, contacted, shortlisted, interviewed'; steps.setAttribute('role', 'img'); steps.setAttribute('aria-label', reach + ' of 5 steps');
-        return h('article', 'item', face(a.company), h('div', 'grow', h('div', 'line', h('b', '', a.company), h('span', '', roleCell(a))), h('small', '', [a.location, LABEL[a.channel] + (a.invited ? ', invited' : ''), a.sent_by === 'Claude' ? 'sent by Claude' : ''].filter(Boolean).join(' · ')), news ? h('p', 'news', news) : null),
-          h('div', 'mid', steps, h('small', '', c.applicants != null ? num(c.applicants) + ' applicants, ' + num(c.opened) + ' opened' : a.tracked || a.channel === 'LinkedIn' || a.channel === 'Referred' ? '' : 'Not tracked')), h('div', 'end', tag(st === 'Sent, not tracked' ? 'Sent' : st, tone(st)), h('small', '', (sent ? 'Applied ' : 'Applied earlier, ') + day(a.applied_on))));
-      }, 'No applications match.');
-    }
-
-    const D = new Map(), at = x => D.get(x) || D.set(x, { n: 0, nd: 0, l: 0, f: 0, x: 0, v: 0, c: 0, r: 0, m: 0 }).get(x), put = (x, k, q = 1) => { if (x && inRange(x)) at(x)[k] += q; };
+    const D = new Map(), at = x => D.get(x) || D.set(x, { n: 0, nd: 0, l: 0, f: 0, x: 0, v: 0, c: 0, r: 0, m: 0 }).get(x), put = (x, k, n = 1) => { if (x && inRange(x)) at(x)[k] += n; };
     for (const a of picked()) { put(a.applied_on, { Others: 'x', 'Naukri Direct': 'nd', LinkedIn: 'l', Referred: 'f' }[a.channel] || 'n'); put(a.ev.viewed, 'v'); put([a.ev.contact_viewed, a.ev.emailed, a.ev.interviewed].filter(Boolean).sort()[0], 'c'); put(a.ev.rejected, 'r'); }
     for (const r of dailyOn()) put(r.applied_on, 'n', r.count); for (const m of data.messages) if (through(m)) put(m.received_on, 'm');
-    const KEY = [['n', 'Naukri Easy Apply', 1], ['l', 'LinkedIn Easy Apply', 5], ['nd', 'Naukri-Company', 4], ['f', 'Referred', 6], ['x', 'Others', 2]], total = r => KEY.reduce((t, [k]) => t + r[k], 0), top = Math.max(1, ...[...D.values()].map(total));
-    list('days', cut('days-more', [...D.keys()].sort().reverse(), 'days', 60), x => { const r = D.get(x), t = total(r), bar = h('span', 'daybar', ...KEY.filter(([k]) => r[k]).map(([k, , c]) => { const i = h('i', ''); i.style.cssText = 'width:' + r[k] / top * 100 + '%;background:var(--s' + c + ')'; return i; })); bar.title = KEY.filter(([k]) => r[k]).map(([k, name]) => name + ' ' + r[k]).join(', ');
-      return h('article', 'item day', button(day(x), () => { S.tab = 'applications'; go(x); }), h('span', 'sent', h('b', '', num(t)), ' sent'), bar, h('div', 'end row', ...[['v', 'viewed', 'good'], ['c', 'contacted', 'good'], ['r', 'not selected', 'bad'], ['m', 'reached out', 'none']].filter(([k]) => r[k]).map(([k, w, c]) => tag(num(r[k]) + ' ' + w, c)))); }, 'No activity in these dates.');
+    table('days', cut('days-more', [...D.keys()].sort().reverse(), 'days', 60), x => { const r = D.get(x); return [[button(day(x), () => go(x)), 'd'], [num(r.n), 'n'], [num(r.nd), 'n'], [num(r.l), 'n'], [num(r.f), 'n'], [num(r.x), 'n'], [num(r.v), 'n'], [num(r.c), 'n'], [num(r.r), 'n'], [num(r.m), 'n']]; }, 'No activity in these dates.');
   }
 
   // ---- controls
-  const show = (a, b) => { S.from = clamp(a); S.date = clamp(b); S.msgs = 50; S.apps = 50; S.days = 30; render(); }, go = x => show(x, x);
+  const show = (a, b) => { S.from = clamp(a); S.date = clamp(b); S.msgs = 50; S.apps = 100; S.days = 30; S.did = 50; render(); }, go = x => show(x, x);
   $('tab-summary').onclick = () => { S.page = 'summary'; render(); }; $('tab-details').onclick = () => { S.page = 'details'; render(); };
   $('prev').onclick = () => { const n = span(S.from, S.date), b = clamp(add(S.from, -1)); show(add(b, 1 - n), b); };
   $('next').onclick = () => { const n = span(S.from, S.date), b = clamp(add(S.date, n)); show(add(b, 1 - n), b); };
@@ -362,8 +354,7 @@
   $('date').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x < S.from ? x : S.from, x) : render(); };
   $('channel').onchange = $('by').onchange = $('fit').onchange = $('act').onchange = $('res').onchange = render;
   $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
-  for (const id of ['msg-status', 'msg-kind']) $(id).onchange = () => { S.msgs = 50; details(); };
-  $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.t; said = ''; undo = null; render(); } };
+  for (const id of ['msg-status', 'msg-kind', 'app-status', 'did-kind']) $(id).onchange = () => { S.msgs = 50; S.apps = 100; details(); };
   addForm('add-company', 'target_companies'); addForm('add-role', 'target_roles');
   for (const id of ['msg-search', 'search']) $(id).oninput = () => details();
   let rs; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (data && S.page === 'summary') summary(); }, 200); });

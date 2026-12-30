@@ -42,4 +42,4 @@ For a large load, import a CSV with the columns `id` and `payload` into `private
 
 `todo` is the full list of open items. Any item left out is closed on that date.
 
-Details has six tabs: To do, Applications, Targets, Messages, Interviews and Day by day. Targets lists the companies and roles you want, from `target_companies` and `target_roles`. You can add and remove them on the page.
+Details also lists the companies and roles you want, from `target_companies` and `target_roles`. You can add and remove them on the page.
