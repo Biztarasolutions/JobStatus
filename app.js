@@ -11,7 +11,7 @@
   const span = (a, b) => Math.round((utc(b) - utc(a)) / DAY) + 1, step = (k, g) => g === 'day' ? add(k, 1) : g === 'month' ? bucket(add(k, 32), g) : add(k, 7);
   const keysFor = (a, b, g) => { const o = []; for (let k = bucket(a, g); k <= b; k = step(k, g)) o.push(k); return o; };
   // from and date are the first and last day shown
-  const S = { from: null, date: null, page: 'summary', grain: 'month', apps: 100, days: 30, did: 50 };
+  const S = { from: null, date: null, page: 'summary', grain: 'month', msgs: 50, apps: 100, days: 30, did: 50 };
   let data = null, firstApp = null, first = null, last = null, userId = null, trackedFrom = null;
 
   const clamp = x => x < first ? first : x > last ? last : x, rangeText = () => S.from === S.date ? day(S.date) : day(S.from) + ' to ' + day(S.date);
@@ -263,6 +263,18 @@
       return [[i.company, 'w'], [i.role, 'w'], [two(LABEL[i.channel], i.applied_on ? 'Applied ' + day(i.applied_on) : i.via), 'w'], [l, 'w'], [num(i.went.length), 'n'], [i.end ? day(i.end.held_on) : '—', 'd'], [two(tag(i.st, i.cls), i.why), 'w']];
     }, 'No interviews in these dates.');
 
+    const open = s => s === 'Not replied', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
+    const base = data.messages.filter(m => inRange(m.received_on) && through(m)).map(m => ({ ...m, st: msgStatus(m, last) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
+    const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied' ? ['Replied', 'Applied'] : want === 'Not relevant' ? ['Not relevant'] : ['Not replied', 'Not applied']).includes(m.st)) && (!q || [m.sender, m.company, m.subject, m.source].join(' ').toLowerCase().includes(q)));
+    $('msg-note').textContent = num(openNow.length) + ' to answer';
+    table('msgs', cut('msgs-more', ms, 'msgs', 100), m => {
+      const from = document.createElement('div'), s = document.createElement('small'); from.append(m.sender || '—'); if (m.company && m.company !== m.sender) { s.textContent = m.company; from.append(document.createElement('br'), s); }
+      const a = document.createElement('a'); a.textContent = 'Open'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://mail.google.com/mail/#all/' + encodeURIComponent(m.id);
+      const st = document.createElement('div'); st.append(tag(m.st, open(m.st) ? 'bad' : ['Replied', 'Applied'].includes(m.st) ? 'good' : 'none'));
+      if (m.st === 'Replied' && m.followed_up_on && m.followed_up_on <= d) { const n = document.createElement('small'); n.textContent = 'They wrote again ' + day(m.followed_up_on); st.append(document.createElement('br'), n); }
+      return [[day(m.received_on), 'd'], [from, 'w'], [m.subject, 'w'], [m.kind === 'Email' ? two(m.topic, m.source === 'Naukri' ? 'Naukri' : m.source === 'Referral' ? 'Referred' : m.source === 'Email' ? 'Others' : 'Others, ' + m.source) : m.kind, 'd'], [st, 'd'], [a, 'd']];
+    }, 'No messages match.');
+
     // everything recruiters did in these dates, whenever the application was sent
     const DID = { viewed: ['Viewed', 'Viewed your application'], resume_viewed: ['Resume viewed', 'Viewed or downloaded your resume'], contact_viewed: ['Contacted', 'Opened your contact details'], emailed: ['Contacted', 'Emailed you'], shortlisted: ['Shortlisted', 'Shortlisted you'], interviewed: ['Interviewed', 'First interview'], rejected: ['Not selected', 'Did not select you'] }, wantDid = $('did-kind').value, did = [];
     for (const a of picked()) { const by = new Map(); for (const k in DID) { const x = a.ev[k]; if (x && inRange(x) && !(k === 'viewed' && a.channel === 'Referred' && wantDid !== 'Viewed')) by.set(x, [...(by.get(x) || []), k]); } const first1 = [a.ev.contact_viewed, a.ev.emailed, a.ev.interviewed].filter(Boolean).sort()[0]; for (const [x, ks] of by) if (!wantDid || (wantDid === 'Contacted' ? x === first1 : ks.some(k => DID[k][0] === wantDid))) did.push({ a, x, ks }); }
@@ -285,7 +297,7 @@
   }
 
   // ---- controls
-  const show = (a, b) => { S.from = clamp(a); S.date = clamp(b); S.apps = 100; S.days = 30; S.did = 50; render(); }, go = x => show(x, x);
+  const show = (a, b) => { S.from = clamp(a); S.date = clamp(b); S.msgs = 50; S.apps = 100; S.days = 30; S.did = 50; render(); }, go = x => show(x, x);
   $('tab-summary').onclick = () => { S.page = 'summary'; render(); }; $('tab-details').onclick = () => { S.page = 'details'; render(); };
   $('prev').onclick = () => { const n = span(S.from, S.date), b = clamp(add(S.from, -1)); show(add(b, 1 - n), b); };
   $('next').onclick = () => { const n = span(S.from, S.date), b = clamp(add(S.date, n)); show(add(b, 1 - n), b); };
@@ -293,8 +305,8 @@
   $('date').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x < S.from ? x : S.from, x) : render(); };
   $('channel').onchange = $('by').onchange = $('fit').onchange = $('act').onchange = $('res').onchange = render;
   $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
-  for (const id of ['app-status', 'did-kind']) $(id).onchange = () => { S.apps = 100; details(); };
-  for (const id of ['search']) $(id).oninput = () => details();
+  for (const id of ['msg-status', 'msg-kind', 'app-status', 'did-kind']) $(id).onchange = () => { S.msgs = 50; S.apps = 100; details(); };
+  for (const id of ['msg-search', 'search']) $(id).oninput = () => details();
   let rs; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (data && S.page === 'summary') summary(); }, 200); });
   $('signout').onclick = () => db.auth.signOut({ scope: 'local' });
   $('login-form').onsubmit = async e => {
