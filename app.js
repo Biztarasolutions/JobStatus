@@ -110,7 +110,6 @@
     const n = span(S.from, S.date);
     $('from').value = S.from; $('date').value = S.date; $('prev').disabled = S.from <= first; $('next').disabled = S.date >= last;
     for (const p of ['summary', 'details']) { $(p).hidden = S.page !== p; S.page === p ? $('tab-' + p).setAttribute('aria-current', 'page') : $('tab-' + p).removeAttribute('aria-current'); }
-    for (const b of $('period').children) b.setAttribute('aria-pressed', String(S.date === last && S.from === (+b.dataset.p ? clamp(add(last, 1 - b.dataset.p)) : first)));
     if (S.grain && !fitsGrain(S.grain, n)) S.grain = null;
     for (const b of $('grain').children) { b.disabled = !fitsGrain(b.dataset.g, n); b.setAttribute('aria-pressed', String(b.dataset.g === (S.grain || autoGrain(n)))); }
     S.page === 'summary' ? summary() : details();
@@ -262,7 +261,7 @@
   $('from').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x, x > S.date ? x : S.date) : render(); };
   $('date').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x < S.from ? x : S.from, x) : render(); };
   $('channel').onchange = $('by').onchange = $('fit').onchange = render;
-  $('period').onclick = e => { const p = e.target.dataset.p; if (p) show(+p ? add(last, 1 - p) : first, last); }; $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
+  $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
   for (const id of ['msg-status', 'msg-kind', 'app-status']) $(id).onchange = () => { S.msgs = 50; S.apps = 100; details(); };
   for (const id of ['msg-search', 'search']) $(id).oninput = () => details();
   let rs; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (data && S.page === 'summary') summary(); }, 200); });
