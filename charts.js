@@ -7,22 +7,29 @@ window.JobCharts = (() => {
     const box = document.getElementById(id); box.replaceChildren();
     for (const s of series) { const d = document.createElement('span'), i = document.createElement('i'); i.style.background = s.color; d.append(i, s.name); box.append(d); }
   }
-  function draw(id, { type, labels, series, fmt = String, selected = -1, onPick, max }) {
+  function draw(id, { type, labels, series, fmt = String, selected = -1, onPick, max, strip }) {
     const box = document.getElementById(id); box.replaceChildren();
     if (!labels.length) { box.textContent = 'Nothing to show for this selection.'; return; }
-    const W = Math.max(280, box.clientWidth || 600), H = 240, L = 40, R = 18, T = 12, B = 28, iw = W - L - R, ih = H - T - B, step = iw / labels.length;
+    const W = Math.max(280, box.clientWidth || 600), S = strip ? 84 : 0, H = 240 + S, L = 40, R = 18, T = 12 + S, B = 28, iw = W - L - R, ih = H - T - B, step = iw / labels.length;
     const tops = type === 'bar' ? labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0)) : series.flatMap(s => s.values.filter(v => v != null));
     const top = niceMax(max || Math.max(0, ...tops)), y = v => T + ih - ih * v / top, x = i => L + step * (i + .5);
-    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': series.map(s => s.name).join(', ') + ' by ' + labels[0] + ' to ' + labels[labels.length - 1] });
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': [...(strip ? [strip] : []), ...series].map(s => s.name).join(', ') + ' by ' + labels[0] + ' to ' + labels[labels.length - 1] });
+    svg.style.height = H + 'px';
     for (const f of top % 2 ? [0, 1] : [0, .5, 1]) { svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(top * f), y2: y(top * f) }), el('text', { x: L - 6, y: y(top * f) + 4, 'text-anchor': 'end' }, fmt(top * f))); }
+    if (strip) {   // bars above the lines, on their own scale
+      const m = niceMax(Math.max(0, ...strip.values)), base = S - 12, h = base - 18, wide = step >= 26;
+      svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: base, y2: base }), el('text', { x: L - 6, y: base + 4, 'text-anchor': 'end' }, fmt(0)));
+      if (!wide) svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: base - h, y2: base - h }), el('text', { x: L - 6, y: base - h + 4, 'text-anchor': 'end' }, fmt(m)));
+      strip.values.forEach((v, i) => { if (!v) return; const b = Math.max(1, h * v / m); svg.append(el('rect', { x: x(i) - Math.min(18, step * .36), width: Math.min(36, step * .72), y: base - b, height: b, rx: 3, fill: strip.color })); if (wide) svg.append(el('text', { x: x(i), y: base - b - 4, 'text-anchor': 'middle' }, fmt(v))); });
+    }
     const every = Math.ceil(labels.length / Math.max(2, Math.floor(iw / 62)));
     labels.forEach((l, i) => { if ((labels.length - 1 - i) % every === 0) svg.append(el('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, l)); });
     if (selected >= 0) svg.append(el('rect', { x: L + step * selected, y: T, width: step, height: ih, fill: 'var(--sel)' }));
     if (type === 'bar') labels.forEach((_, i) => { let base = 0; for (const s of series) { const v = s.values[i] || 0; if (!v) continue; const h = Math.max(1, ih * v / top - (base ? 1.5 : 0)); svg.append(el('rect', { x: x(i) - Math.min(18, step * .36), width: Math.min(36, step * .72), y: y(base + v), height: h, rx: 3, fill: s.color })); base += v; } });
     else for (const s of series) { let d = '', on = false; s.values.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i) + ' ' + y(v); on = true; }); svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); s.values.forEach((v, i) => v != null && svg.append(el('circle', { cx: x(i), cy: y(v), r: 4, fill: s.color }))); }
     labels.forEach((l, i) => {
-      const hit = el('rect', { class: 'hit', x: L + step * i, y: T, width: step, height: ih + B });
-      hit.onpointerenter = () => { box.querySelector('.tip')?.remove(); const t = document.createElement('div'); t.className = 'tip'; t.textContent = l + '\n' + series.map(s => s.name + ': ' + (s.values[i] == null ? '—' : fmt(s.values[i]))).join('\n'); box.append(t); const px = x(i) / W * box.clientWidth; t.style.left = Math.max(0, Math.min(px - t.offsetWidth / 2, box.clientWidth - t.offsetWidth)) + 'px'; t.style.top = '0'; };
+      const hit = el('rect', { class: 'hit', x: L + step * i, y: T - S, width: step, height: ih + B + S });
+      hit.onpointerenter = () => { box.querySelector('.tip')?.remove(); const t = document.createElement('div'); t.className = 'tip'; t.textContent = l + '\n' + [...(strip ? [strip] : []), ...series].map(s => s.name + ': ' + (s.values[i] == null ? '—' : fmt(s.values[i]))).join('\n'); box.append(t); const px = x(i) / W * box.clientWidth; t.style.left = Math.max(0, Math.min(px - t.offsetWidth / 2, box.clientWidth - t.offsetWidth)) + 'px'; t.style.top = '0'; };
       hit.onpointerleave = () => box.querySelector('.tip')?.remove();
       if (onPick) { hit.style.cursor = 'pointer'; hit.onclick = () => onPick(i); }
       svg.append(hit);
