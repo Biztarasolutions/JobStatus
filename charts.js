@@ -10,7 +10,7 @@ window.JobCharts = (() => {
   function draw(id, { type, labels, series, fmt = String, selected = -1, onPick, max, strip }) {
     const box = document.getElementById(id); box.replaceChildren();
     if (!labels.length) { box.textContent = 'Nothing to show for this selection.'; return; }
-    const W = Math.max(280, box.clientWidth || 600), S = strip ? 84 : 0, H = 240 + S, L = 40, R = 18, T = 12 + S, B = 28, iw = W - L - R, ih = H - T - B, step = iw / labels.length;
+    const W = Math.max(280, box.clientWidth || 600), S = strip ? 84 : 0, H = 240 + S, L = 40, R = 18, T = (type === 'bar' ? 20 : 12) + S, B = 28, iw = W - L - R, ih = H - T - B, step = iw / labels.length;
     const tops = type === 'bar' ? labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0)) : series.flatMap(s => s.values.filter(v => v != null));
     const top = niceMax(max || Math.max(0, ...tops)), y = v => T + ih - ih * v / top, x = i => L + step * (i + .5);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': [...(strip ? [strip] : []), ...series].map(s => s.name).join(', ') + ' by ' + labels[0] + ' to ' + labels[labels.length - 1] });
@@ -25,7 +25,7 @@ window.JobCharts = (() => {
     const every = Math.ceil(labels.length / Math.max(2, Math.floor(iw / 62)));
     labels.forEach((l, i) => { if ((labels.length - 1 - i) % every === 0) svg.append(el('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, l)); });
     if (selected >= 0) svg.append(el('rect', { x: L + step * selected, y: T, width: step, height: ih, fill: 'var(--sel)' }));
-    if (type === 'bar') labels.forEach((_, i) => { let base = 0; for (const s of series) { const v = s.values[i] || 0; if (!v) continue; const h = Math.max(1, ih * v / top - (base ? 1.5 : 0)); svg.append(el('rect', { x: x(i) - Math.min(18, step * .36), width: Math.min(36, step * .72), y: y(base + v), height: h, rx: 3, fill: s.color })); base += v; } });
+    if (type === 'bar') labels.forEach((_, i) => { let base = 0; for (const s of series) { const v = s.values[i] || 0; if (!v) continue; const h = Math.max(1, ih * v / top - (base ? 1.5 : 0)); svg.append(el('rect', { x: x(i) - Math.min(18, step * .36), width: Math.min(36, step * .72), y: y(base + v), height: h, rx: 3, fill: s.color })); base += v; }  if (base && step >= 26) svg.append(el('text', { x: x(i), y: y(base) - 5, 'text-anchor': 'middle' }, fmt(base))); });
     else for (const s of series) { let d = '', on = false; s.values.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i) + ' ' + y(v); on = true; }); svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); s.values.forEach((v, i) => v != null && svg.append(el('circle', { cx: x(i), cy: y(v), r: 4, fill: s.color }))); }
     labels.forEach((l, i) => {
       const hit = el('rect', { class: 'hit', x: L + step * i, y: T - S, width: step, height: ih + B + S });
