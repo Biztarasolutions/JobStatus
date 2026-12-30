@@ -39,4 +39,4 @@ tr.sel td{background:var(--sel)}td button,td a{padding:0;min-height:0;border:0;b
 #details .scroll{max-height:min(520px,65vh);overflow:auto;scrollbar-gutter:stable}
 #details .scroll thead th{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:0 1px 0 var(--line)}
 @media(max-width:760px){header+.bar{position:static}}
-#bar{gap:10px 8px}#channel{width:158px}#by{width:146px}
+#bar{gap:10px 8px}#channel{width:158px}#by{width:154px}
