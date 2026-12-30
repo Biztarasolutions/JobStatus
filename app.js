@@ -148,7 +148,19 @@
     };
     const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value), E = direct ? now : T, EA = direct ? apps : TA; // direct applications only show email replies
     const of = f => !T.length && !direct && sent ? 'Not known for jobs sent before ' + day(trackedFrom) : num(count(T)(f)) + ' of ' + num(T.length) + (direct ? ' tracked' : ' applications');
-    tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, num(sent - now.filter(a => a.channel !== 'Naukri').length) + ' Naukri Easy Apply, ' + num(now.filter(a => a.channel === 'Naukri Direct').length) + ' Naukri-Company, ' + num(now.filter(a => a.channel === 'LinkedIn').length) + ' LinkedIn Easy Apply, ' + num(now.filter(a => a.channel === 'Referred').length) + ' Referred, ' + num(now.filter(a => a.channel === 'Others').length) + ' Others');
+    tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, '');
+    {   // short: total and growth on the left, the share of each channel against its average share on the right
+      const c = box.lastElementChild, left = document.createElement('div'), right = document.createElement('div'), wrap = document.createElement('div'), growth = c.querySelector('.cmp'), add2 = (t, cls, tip) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; if (tip) e.title = tip; right.append(e); };
+      c.lastElementChild.remove(); if (growth) { const a = growth.querySelector('span'); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; growth.replaceChildren(a || ''); }
+      left.append(...[...c.children].slice(1)); wrap.className = 'mix'; right.className = 'shares' + (whole ? ' plain' : '');
+      const n = (l, c, a) => l.filter(x => x.channel === c).length + (c === 'Naukri' ? sumDaily(a, d) : 0);
+      const parts = Object.entries({ Naukri: 'Naukri', 'Naukri Direct': 'N-Comp', LinkedIn: 'LinkedIn', Referred: 'Ref', Others: 'Others' }).map(([c, short]) => ({ c, short, now: n(now, c, from), all: n(apps, c, first) })).filter(p => p.all);
+      if (sent && parts.length > 1) {
+        add2('', '', ''); add2('Share', 'h'); if (!whole) add2('vs avg', 'h');
+        for (const p of parts) { const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = a - b, tip = LABEL[p.c] + ': ' + num(p.now) + ' of ' + num(sent) + (whole ? '' : '. Average share ' + pct(b)); add2(p.short, 'l', tip); add2(pct(a), 'v', tip); if (!whole) add2(Math.abs(x) < .05 ? 'same' : (x > 0 ? '▲ ' : '▼ ') + one(Math.abs(x)), 'd', tip); }
+      }
+      wrap.append(left, right); c.append(wrap);
+    }
     // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
     const isLi = a => a.channel === 'LinkedIn', isRef = a => a.channel === 'Referred', withLi = a => a.tracked || isLi(a) || isRef(a), VT = now.filter(withLi), VA = apps.filter(withLi);
     const RL = now.filter(a => isLi(a) && a.applied_on <= LI_RESUME_TO), RT = [...T, ...RL], RA = apps.filter(a => a.tracked || RL.length && isLi(a) && a.applied_on <= LI_RESUME_TO), li = $('channel').value === 'LinkedIn';
