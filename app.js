@@ -148,42 +148,48 @@
     };
     const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value), E = direct ? now : T, EA = direct ? apps : TA; // direct applications only show email replies
     const of = f => !T.length && !direct && sent ? 'Not known for jobs sent before ' + day(trackedFrom) : num(count(T)(f)) + ' of ' + num(T.length) + (direct ? ' tracked' : ' applications');
-    tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, '');
-    {   // total and growth on one line, then a slim bar with the share of each channel and its change against the average share
-      const c = box.lastElementChild, top = document.createElement('div'), growth = c.querySelector('.cmp'), el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
-      const mark = (x, text) => el('span', 'pill' + (x > 0 ? ' pos' : x < 0 ? ' neg' : ''), (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '') + text);
-      const svg = (cls, box, label, shapes) => { const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'svg'); g.setAttribute('viewBox', box); g.setAttribute('class', cls); label ? (g.setAttribute('role', 'img'), g.setAttribute('aria-label', label)) : g.setAttribute('aria-hidden', 'true'); for (const [tag, at] of shapes) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); g.append(e); } if (label) { const t = document.createElementNS(NS, 'title'); t.textContent = label; g.prepend(t); } return g; };
-      const icon = el('span', 'icon'); icon.append(svg('', '0 0 24 24', '', [['path', { d: 'M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.500a.55.55 0 0 1 0-1Z' }]])); c.querySelector('p').prepend(icon);
-      c.classList.add('sent'); c.lastElementChild.remove(); top.className = 'top'; top.append(c.querySelector('b'));
-      if (growth) { const g = Math.round(100 * (sent * appSpan / (sentAll * len) - 1)); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; growth.replaceChildren(mark(g, num(Math.abs(g)) + '%')); top.append(growth); }
-      // jobs sent per month, for the 12 months that end on the To date
-      let m0 = bucket(d, 'month'); for (let i = 0; i < 11; i++) m0 = bucket(add(m0, -1), 'month'); if (m0 < first) m0 = bucket(first, 'month');
-      const mk = keysFor(m0, d, 'month'), mv = mk.map(() => 0), mi = new Map(mk.map((k, i) => [k, i])), hit = (x, k) => { if (x >= m0 && x <= d) mv[mi.get(bucket(x, 'month'))] += k; };
-      for (const a of apps) hit(a.applied_on, 1); for (const x of dailyOn()) hit(x.applied_on, x.count);
-      if (mk.length > 1 && Math.max(...mv)) {
-        const P = mv.map((v, i) => [5 + i * 90 / (mk.length - 1), 33 - 27 * v / Math.max(...mv)]), e = P[P.length - 1]; let p = 'M' + P[0].join(' ');
-        for (let i = 1; i < P.length; i++) { const m = (P[i - 1][0] + P[i][0]) / 2; p += 'C' + [m, P[i - 1][1], m, P[i][1], ...P[i]].join(' '); }
-        top.append(svg('spark', '0 0 100 38', 'Per month: ' + mk.map((k, i) => short(k, 'month') + ' ' + num(mv[i])).join(', '), [['path', { d: p + 'L95 36L5 36Z', class: 'area' }], ['path', { d: p, class: 'line' }], ['circle', { cx: e[0], cy: e[1], r: 2.8 }]]));
+    // compact tiles: icon, big number, change, 12-month line, a bar split by channel and one row per channel
+    const el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
+    const mark = (x, text) => el('span', 'pill' + (x > 0 ? ' pos' : x < 0 ? ' neg' : ''), (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '') + text), pts = x => mark(x, Math.abs(x) + ' pts'), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%';
+    const svg = (cls, view, label, shapes) => { const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'svg'); g.setAttribute('viewBox', view); g.setAttribute('class', cls); if (label) { g.setAttribute('role', 'img'); g.setAttribute('aria-label', label); const t = document.createElementNS(NS, 'title'); t.textContent = label; g.append(t); } else g.setAttribute('aria-hidden', 'true'); for (const [tag, at] of shapes) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); g.append(e); } return g; };
+    const ICON = { send: [['path', { d: 'M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.500a.55.55 0 0 1 0-1Z' }]], eye: [['path', { d: 'M2.500 12C5 7.500 8.200 5.300 12 5.300s7 2.200 9.500 6.700c-2.500 4.500-5.700 6.700-9.500 6.700S5 16.500 2.500 12Z' }], ['circle', { cx: 12, cy: 12, r: 2.8 }]] };
+    let m0 = bucket(d, 'month'); for (let i = 0; i < 11; i++) m0 = bucket(add(m0, -1), 'month'); if (m0 < first) m0 = bucket(first, 'month');
+    const spark = (rows, what) => {   // rows: [date, count]
+      const mk = keysFor(m0, d, 'month'), mv = mk.map(() => 0), mi = new Map(mk.map((k, i) => [k, i])); for (const [x, k] of rows) if (x >= m0 && x <= d) mv[mi.get(bucket(x, 'month'))] += k;
+      const max = Math.max(...mv); if (mk.length < 2 || !max) return '';
+      const P = mv.map((v, i) => [5 + i * 90 / (mk.length - 1), 33 - 27 * v / max]), e = P[P.length - 1]; let p = 'M' + P[0].join(' ');
+      for (let i = 1; i < P.length; i++) { const m = (P[i - 1][0] + P[i][0]) / 2; p += 'C' + [m, P[i - 1][1], m, P[i][1], ...P[i]].join(' '); }
+      return svg('spark', '0 0 100 38', what + ' per month: ' + mk.map((k, i) => short(k, 'month') + ' ' + num(mv[i])).join(', '), [['path', { d: p + 'L95 36L5 36Z', class: 'area' }], ['path', { d: p, class: 'line' }], ['circle', { cx: e[0], cy: e[1], r: 2.8 }]]);
+    };
+    const CH = [['Naukri', 'Naukri', 1], ['LinkedIn', 'LinkedIn', 5], ['Naukri Direct', 'N-Comp', 4], ['Referred', 'Ref', 6], ['Others', 'Others', 2]].map(([ch, name, k]) => ({ ch, name, color: 'var(--s' + k + ')' }));
+    const compact = ({ color, name, icon, big, pill, tip, line, chip, chipTip, rows }) => {   // rows: {name, color, n, cells, tip}
+      const c = el('div', 'card compact t-' + color), p = el('p', ''), i = el('span', 'icon'), top = el('div', 'top'); i.append(svg('', '0 0 24 24', '', ICON[icon])); p.append(i, name);
+      if (chip) { const x = el('span', 'chip', chip); x.title = chipTip; p.append(x); }
+      top.append(el('b', '', big), pill || '', line || ''); if (pill) pill.title = tip; c.append(p, top);
+      if (rows.length > 1) {
+        const bar = el('div', 'split'), list = el('div', 'shares' + (rows[0].cells.length > 2 ? ' three' : '') + (whole ? ' plain' : ''));
+        for (const r of rows) { const e = el('div', 'row'), dot = el('i', ''); e.title = r.tip; dot.style.background = r.color; e.append(dot, el('span', 'l', r.name), ...r.cells); list.append(e); if (r.n) { const seg = el('i', ''); seg.style.cssText = 'flex:' + r.n + ' 1 0;background:' + r.color; seg.title = r.tip; bar.append(seg); } }
+        if (bar.children.length) c.append(bar); c.append(list);
       }
-      c.append(top);
-      const n = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0);
-      const parts = [['Naukri', 'Naukri', 1], ['LinkedIn', 'LinkedIn', 5], ['Naukri Direct', 'N-Comp', 4], ['Referred', 'Ref', 6], ['Others', 'Others', 2]].map(([ch, short, k]) => ({ ch, short, color: 'var(--s' + k + ')', now: n(now, ch, from), all: n(apps, ch, first) })).filter(p => p.all);
-      if (sent && parts.length > 1) {
-        const bar = el('div', 'split'), rows = el('div', 'shares' + (whole ? ' plain' : ''));
-        for (const p of parts) {
-          const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = Math.round(a - b), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%', r = el('div', 'row'), dot = el('i', '');
-          r.title = LABEL[p.ch] + ': ' + num(p.now) + ' of ' + num(sent) + ', ' + pct(a) + (whole ? '' : '. Average share ' + pct(b));
-          dot.style.background = p.color; r.append(dot, el('span', 'l', p.short), el('span', 'v', whole0(a)), whole ? '' : mark(x, Math.abs(x) + ' pts')); rows.append(r);
-          if (p.now) { const seg = el('i', ''); seg.style.cssText = 'flex:' + p.now + ' 1 0;background:' + p.color; seg.title = r.title; bar.append(seg); }
-        }
-        c.append(bar, rows);
-      }
+      box.append(c);
+    };
+    {
+      const n = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0), avg = sentAll * len / appSpan, g = Math.round(100 * (sent / avg - 1));
+      compact({ color: 'blue', name: 'Applications sent', icon: 'send', big: num(sent), pill: whole ? null : mark(g, Math.abs(g) + '%'), tip: 'Average ' + one(avg) + per, line: spark([...apps.map(a => [a.applied_on, 1]), ...dailyOn().map(x => [x.applied_on, x.count])], 'Sent'),
+        rows: sent ? CH.map(p => ({ ...p, n: n(now, p.ch, from), all: n(apps, p.ch, first) })).filter(p => p.all).map(p => { const a = 100 * p.n / sent, b = 100 * p.all / sentAll;
+          return { ...p, tip: LABEL[p.ch] + ': ' + num(p.n) + ' of ' + num(sent) + ', ' + pct(a) + (whole ? '' : '. Average share ' + pct(b)), cells: [el('span', 'v', whole0(a)), whole ? '' : pts(Math.round(a - b))] }; }) : [] });
     }
     // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
     const isLi = a => a.channel === 'LinkedIn', isRef = a => a.channel === 'Referred', withLi = a => a.tracked || isLi(a) || isRef(a), VT = now.filter(withLi), VA = apps.filter(withLi);
     const RL = now.filter(a => isLi(a) && a.applied_on <= LI_RESUME_TO), RT = [...T, ...RL], RA = apps.filter(a => a.tracked || RL.length && isLi(a) && a.applied_on <= LI_RESUME_TO), li = $('channel').value === 'LinkedIn';
     const split = (list, f, none) => [['Naukri', list.filter(a => a.tracked)], ['LinkedIn', list.filter(isLi)], ['Referred', list.filter(isRef)]].filter(x => x[1].length).map(([l, x]) => num(count(x)(f)) + ' of ' + num(x.length) + ' ' + l).join(', ') || none;
-    tile('sun', 'Viewed by recruiter', rate(VT, viewed), rate(VA, viewed), true, split(VT, viewed, of(viewed)), false, activity(VT, VA, viewed, 'view'));
+    {   // the rate covers applications sent in these dates, the counts are views that happened in these dates
+      const on = a => Object.values(a.ev).sort().find(x => viewed(a, x)), seen = VA.map(a => [on(a), a]).filter(x => x[0] && x[0] <= d), inD = seen.filter(x => x[0] >= from), r = rate(VT, viewed), b = rate(VA, viewed);
+      if (VA.length) compact({ color: 'sun', name: 'Viewed by recruiter', icon: 'eye', big: r == null ? '—' : whole0(r), pill: whole || r == null ? null : pts(Math.round(r - b)), tip: 'Actual ' + (r == null ? '—' : pct(r)) + ', average ' + pct(b), line: spark(seen.map(x => [x[0], 1]), 'Views'), chip: num(inD.length) + (inD.length === 1 ? ' view' : ' views'), chipTip: 'Views in these dates, also of older applications',
+        rows: CH.map(p => ({ ...p, L: VT.filter(a => a.channel === p.ch), A: VA.filter(a => a.channel === p.ch), n: inD.filter(x => x[1].channel === p.ch).length })).filter(p => p.A.length).map(p => { const a = rate(p.L, viewed), z = rate(p.A, viewed);
+          return { ...p, tip: LABEL[p.ch] + ': ' + num(p.n) + ' views in these dates. Of ' + num(p.L.length) + ' applications sent in these dates, ' + num(count(p.L)(viewed)) + ' viewed' + (a == null ? '' : ', ' + pct(a)) + (whole ? '' : '. Average ' + pct(z)), cells: [el('span', 'n', num(p.n)), el('span', 'v', a == null ? '—' : whole0(a)), whole ? '' : a == null ? el('span', '') : pts(Math.round(a - z))] }; }) });
+      else tile('sun', 'Viewed by recruiter', null, null, true, of(viewed));
+    }
     tile('sun', 'Resume viewed', rate(RT, resume), rate(RA, resume), true, split(RT, resume, $('channel').value === 'Referred' ? 'Not known for referred applications' : li ? 'LinkedIn stopped emailing this after ' + day(LI_RESUME_TO) : of(resume)) + (T.length && VT.some(isLi) && !RL.length ? '. LinkedIn stopped emailing this after ' + day(LI_RESUME_TO) : ''), false, activity(RT, VA, resume, 'resume view'));
     tile('green', 'Recruiter contacted', rate(E, contacted), rate(EA, contacted), true, !E.length ? of(contacted) : num(count(E)(contacted)) + ' of ' + num(E.length) + (direct ? ' applications. Emailed you after you applied' : ' applications. Emailed you or opened your contact details'), false, activity(E, EA, contacted, 'contact'));
     tile('green', 'Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)), false, activity(T, TA, (a, x) => has(a, 'shortlisted', x), 'shortlist'));
