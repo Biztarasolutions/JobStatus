@@ -1,6 +1,6 @@
 # Job status dashboard
 
-A static page that shows job application status for any date you pick. The data lives in Supabase and needs a sign-in to read.
+A static page that shows job application status for any date range you pick. The data lives in Supabase and needs a sign-in to read.
 
 - `index.html`, `app.js`, `charts.js`, `style.css`: the page (Summary and Details)
 - `config.js`: Supabase project address and publishable key (both are public values)
