@@ -29,7 +29,7 @@ window.JobCharts = (() => {
     else for (const s of series) { let d = '', on = false; s.values.forEach((v, i) => { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i) + ' ' + y(v); on = true; }); svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); s.values.forEach((v, i) => v != null && svg.append(el('circle', { cx: x(i), cy: y(v), r: 4, fill: s.color }))); }
     labels.forEach((l, i) => {
       const hit = el('rect', { class: 'hit', x: L + step * i, y: T - S, width: step, height: ih + B + S });
-      hit.onpointerenter = () => { box.querySelector('.tip')?.remove(); const t = document.createElement('div'); t.className = 'tip'; t.textContent = l + '\n' + [...(strip ? [strip] : []), ...series].map(s => s.name + ': ' + (s.values[i] == null ? '—' : fmt(s.values[i]))).join('\n'); box.append(t); const px = x(i) / W * box.clientWidth; t.style.left = Math.max(0, Math.min(px - t.offsetWidth / 2, box.clientWidth - t.offsetWidth)) + 'px'; t.style.top = '0'; };
+      hit.onpointerenter = () => { box.querySelector('.tip')?.remove(); const t = document.createElement('div'); t.className = 'tip'; t.textContent = l + '\n' + [...(strip ? [strip] : []), ...series].map(s => s.name + ': ' + (s.values[i] == null ? '—' : s.tips ? s.tips[i] : fmt(s.values[i]))).join('\n'); box.append(t); const px = x(i) / W * box.clientWidth; t.style.left = Math.max(0, Math.min(px - t.offsetWidth / 2, box.clientWidth - t.offsetWidth)) + 'px'; t.style.top = '0'; };
       hit.onpointerleave = () => box.querySelector('.tip')?.remove();
       if (onPick) { hit.style.cursor = 'pointer'; hit.onclick = () => onPick(i); }
       svg.append(hit);

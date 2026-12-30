@@ -162,22 +162,22 @@
       const grow = (n, a) => { const b = a * len / days, x = !n && b < .5 ? 0 : b ? Math.round(100 * (n / b - 1)) : 0; return [mark(x, num(Math.abs(x)) + '%'), whole ? '' : '. Average ' + one(b) + per]; }, [pill, tip] = grow(total, all);
       compact({ ...o, big: num(total), pill: whole ? null : pill, tip: tip.slice(2), line: spark(events, what), rows: rows.filter(p => p.all).map(p => { const [g, t] = grow(p.n, p.all); return { ...p, tip: (p.full || p.name) + ': ' + num(p.n) + t, cells: [el('span', 'v', num(p.n)), whole ? '' : g] }; }) });
     };
-    // a rate for the applications sent in these dates, beside the number of times it happened in these dates
+    // one rule everywhere: of the applications sent in these dates, how many were viewed, contacted and so on by the To date
     const rateTile = ({ f, list, all, word, inv, note = {}, ...o }) => {
-      const on = a => Object.values(a.ev).sort().find(x => f(a, x)), seen = all.map(a => [on(a), a.channel]).filter(x => x[0] && x[0] <= d), inD = seen.filter(x => x[0] >= from), r = rate(list, f), b = rate(all, f), words = n => num(n) + ' ' + word + (n === 1 ? '' : 's');
-      compact({ ...o, big: r == null ? '—' : whole0(r), pill: whole || r == null || b == null ? null : pts(Math.round(r - b), inv), tip: r == null ? '' : 'Actual ' + pct(r) + ', average ' + pct(b), line: spark(seen.map(x => [x[0], 1]), word[0].toUpperCase() + word.slice(1) + 's'), chip: all.length || seen.length ? words(inD.length) : '', chipTip: words(inD.length) + ' in these dates, also of older applications',
-        rows: CH.map(p => ({ ...p, L: list.filter(a => a.channel === p.ch), A: all.filter(a => a.channel === p.ch), hits: inD.filter(x => x[1] === p.ch).length })).map(p => ({ ...p, n: count(p.L)(f) })).filter(p => p.A.length).map(p => { const a = rate(p.L, f), z = rate(p.A, f);
-          return { ...p, tip: LABEL[p.ch] + ': ' + words(p.hits) + ' in these dates, also of older applications. ' + (a == null ? 'No applications sent in these dates' : num(p.n) + ' of ' + num(p.L.length) + ' sent in these dates, ' + pct(a) + (whole ? '' : '. Average ' + pct(z))) + (note[p.ch] || ''), cells: [a == null ? el('span', 'v', '—') : withPct(num(p.n), a), whole ? '' : a == null || z == null ? el('span', '') : pts(Math.round(a - z), inv)] }; }) });
+      const r = rate(list, f), b = rate(all, f), hit = list.filter(a => f(a, d)), of = num(hit.length) + ' of ' + num(list.length);
+      compact({ ...o, big: r == null ? '—' : whole0(r), pill: whole || r == null || b == null ? null : pts(Math.round(r - b), inv), tip: r == null ? '' : 'Actual ' + pct(r) + ', average ' + pct(b), line: spark(hit.map(a => [a.applied_on, 1]), word + ', by the date you applied,'), chip: list.length ? of : '', chipTip: of + ' applications sent in these dates',
+        rows: CH.map(p => ({ ...p, L: list.filter(a => a.channel === p.ch), A: all.filter(a => a.channel === p.ch)})).map(p => ({ ...p, n: count(p.L)(f) })).filter(p => p.A.length).map(p => { const a = rate(p.L, f), z = rate(p.A, f);
+          return { ...p, tip: LABEL[p.ch] + ': ' + (a == null ? 'No applications sent in these dates' : num(p.n) + ' of ' + num(p.L.length) + ' sent in these dates, ' + pct(a) + (whole ? '' : '. Average ' + pct(z))) + (note[p.ch] || ''), cells: [a == null ? el('span', 'v', '—') : withPct(num(p.n), a), whole ? '' : a == null || z == null ? el('span', '') : pts(Math.round(a - z), inv)] }; }) });
     };
     const nCh = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0);
     countTile({ color: 'blue', name: 'Applications sent', icon: 'send', what: 'Sent', total: sent, all: sentAll, days: appSpan, events: [...apps.map(a => [a.applied_on, 1]), ...dailyOn().map(x => [x.applied_on, x.count])], rows: CH.map(p => ({ ...p, full: LABEL[p.ch], n: nCh(now, p.ch, from), all: nCh(apps, p.ch, first) })) });
     // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
     const isLi = a => a.channel === 'LinkedIn', isRef = a => a.channel === 'Referred', withLi = a => a.tracked || isLi(a) || isRef(a), VT = now.filter(withLi), VA = apps.filter(withLi);
     const isRes = a => a.tracked || isLi(a);
-    rateTile({ color: 'sun', name: 'Viewed by recruiter', icon: 'eye', f: viewed, list: VT, all: VA, word: 'view' });
-    rateTile({ color: 'sun', name: 'Resume viewed', icon: 'file', f: resume, list: now.filter(isRes), all: apps.filter(isRes), word: 'view', note: { LinkedIn: d > LI_RESUME_TO ? '. LinkedIn stopped emailing resume downloads after ' + day(LI_RESUME_TO) : '' } });
-    rateTile({ color: 'green', name: 'Contacted you', icon: 'chat', f: contacted, list: now, all: apps, word: 'contact' });
-    rateTile({ color: 'green', name: 'Shortlisted', icon: 'star', f: (a, x) => has(a, 'shortlisted', x), list: T, all: TA, word: 'shortlist' });
+    rateTile({ color: 'sun', name: 'Viewed by recruiter', icon: 'eye', f: viewed, list: VT, all: VA, word: 'Viewed' });
+    rateTile({ color: 'sun', name: 'Resume viewed', icon: 'file', f: resume, list: now.filter(isRes), all: apps.filter(isRes), word: 'Resume viewed', note: { LinkedIn: d > LI_RESUME_TO ? '. LinkedIn stopped emailing resume downloads after ' + day(LI_RESUME_TO) : '' } });
+    rateTile({ color: 'green', name: 'Contacted you', icon: 'chat', f: contacted, list: now, all: apps, word: 'Contacted' });
+    rateTile({ color: 'green', name: 'Shortlisted', icon: 'star', f: (a, x) => has(a, 'shortlisted', x), list: T, all: TA, word: 'Shortlisted' });
     const ints = interviews(), went = ints.flatMap(i => i.went.filter(r => r.held_on <= d).map(r => ({ ...r, co: i.company, ch: i.channel }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
     countTile({ color: 'green', name: 'Interview rounds', icon: 'date', what: 'Rounds', total: wNow.length, all: went.length, days: allDays, events: went.map(r => [r.held_on, 1]), chip: num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies'), chipTip: 'Companies you had these rounds with', rows: CH.map(p => ({ ...p, full: LABEL[p.ch], n: wNow.filter(r => r.ch === p.ch).length, all: went.filter(r => r.ch === p.ch).length })) });
     const FROM = [['Invites', 'Naukri invites', 1, m => m.kind === 'Naukri invite'], ['Naukri', 'Naukri emails', 4, m => m.kind === 'Email' && m.source === 'Naukri'], ['Ref', 'Referrals', 6, m => msgChannel(m) === 'Referred'], ['Others', 'Other emails and LinkedIn messages', 2, m => msgChannel(m) === 'Others']].map(([name, full, k, f]) => ({ name, full, f, color: 'var(--s' + k + ')' }));
@@ -187,7 +187,7 @@
       compact({ color: 'pink', name: 'You replied', icon: 'reply', big: a == null ? '—' : whole0(a), pill: whole || a == null ? null : pts(Math.round(a - b)), tip: a == null ? '' : 'Actual ' + pct(a) + ', average ' + pct(b), line: spark(need.filter(done).map(m => [m.replied_on, 1]), 'Replies'), chip: need.length ? of(needNow) : '', chipTip: 'Recruiter emails' + ($('fit').value ? '' : ' for relevant jobs') + ' in these dates that you answered from Gmail',
         rows: FROM.slice(1).map(p => ({ ...p, L: needNow.filter(p.f), A: need.filter(p.f) })).filter(p => p.A.length).map(p => { const x = rr(p.L), z = rr(p.A), n = p.L.filter(done).length; return { ...p, n, tip: p.full + ': replied to ' + of(p.L) + (whole ? '' : '. Average ' + pct(z)), cells: [x == null ? el('span', 'v', '—') : withPct(num(n) + '/' + num(p.L.length), x), whole ? '' : x == null ? el('span', '') : pts(Math.round(x - z))] }; }) });
     }
-    rateTile({ color: 'blue', name: 'Not selected', icon: 'no', f: (a, x) => has(a, 'rejected', x), list: now, all: apps, word: 'rejection', inv: true });
+    rateTile({ color: 'blue', name: 'Not selected', icon: 'no', f: (a, x) => has(a, 'rejected', x), list: now, all: apps, word: 'Not selected', inv: true });
 
     // good news first: the best true facts for these dates
     const wins = [[count(T)((a, x) => has(a, 'shortlisted', x)), n => n === 1 ? 'application shortlisted' : 'applications shortlisted'], [count(now)(contacted), n => (n === 1 ? 'application' : 'applications') + ' where a recruiter emailed you or opened your contact details'],
@@ -207,13 +207,13 @@
     hint('c1', trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : ''));
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
-    // recruiter actions, counted on the date they happened, also on applications sent earlier
-    const ch = $('channel').value, firstOn = (a, f) => Object.values(a.ev).sort().find(x => f(a, x)), knownFrom = bucket(trackedFrom, g);
-    const by = (l, f) => { const v = zero(); for (const a of l) { const on = firstOn(a, f); if (on && on >= cs && on <= d) v[at.get(bucket(on, g))]++; } return v; }, YL = apps.filter(a => a.channel === 'LinkedIn');
+    // of the applications sent in each period, how many got a response by the To date: the same rule as the tiles
+    const ch = $('channel').value, knownFrom = bucket(trackedFrom, g), YL = apps.filter(a => a.channel === 'LinkedIn');
+    const by = (l, f) => { const v = zero(), all = zero(); for (const a of l) if (a.applied_on >= cs) { const i = at.get(bucket(a.applied_on, g)); all[i]++; if (f(a, d)) v[i]++; } return [v, v.map((x, i) => all[i] ? num(x) + ' (' + whole0(100 * x / all[i]) + ')' : '0')]; };
     const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ['LinkedIn: resume downloaded', 'var(--s6)', YL, resume], ['Referred: viewed', 'var(--s4)', apps.filter(isRef), viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
-      .map(([name, color, l, f]) => ({ name, color, values: l === TA ? by(l, f).map((v, i) => keys[i] < knownFrom ? null : v) : by(l, f) })).filter(s => s.values.some(Boolean));
+      .map(([name, color, l, f]) => { const [v, tips] = by(l, f); return { name, color, tips, values: l === TA ? v.map((x, i) => keys[i] < knownFrom ? null : x) : v }; }).filter(s => s.values.some(Boolean));
     $('c2').closest('.card').hidden = !s2.length;
-    hint('c2', trendText + 'Number of applications, by the ' + g + ' the recruiter acted. The bars on top show how many jobs you applied to, on their own scale.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
+    hint('c2', trendText + 'Of the applications you sent in each ' + g + ', how many got a response. The bars on top show how many jobs you applied to, on their own scale.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
     const sentBars = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) };
     JobCharts.legend('c2-legend', [sentBars, ...s2]); JobCharts.draw('c2', { type: 'line', strip: sentBars, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
