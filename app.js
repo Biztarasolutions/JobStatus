@@ -116,14 +116,6 @@
     S.page === 'summary' ? summary() : details();
   }
 
-  function bars(id, rows, total) {
-    $(id).replaceChildren(...rows.map(([l, n]) => {
-      const b = document.createElement('div'), h = document.createElement('div'), t = document.createElement('div'), i = document.createElement('i');
-      for (const x of [l, num(n) + ' (' + pct(100 * n / total) + ')']) { const s = document.createElement('span'); s.textContent = x; h.append(s); }
-      t.className = 'track'; i.style.width = 100 * n / total + '%'; t.append(i); b.append(h, t); return b;
-    }));
-  }
-
   // ---- page 1
   function summary() {
     const d = S.date, from = S.from, len = span(from, d), apps = picked().filter(a => a.applied_on <= d);
@@ -203,8 +195,7 @@
 
     // the charts always cover the 12 months that end on the To date, whatever the From date is
     let ys = bucket(d, 'month'); for (let i = 0; i < 11; i++) ys = bucket(add(ys, -1), 'month'); if (ys < first) ys = bucket(first, 'month');
-    const year = apps.filter(a => a.applied_on >= ys), YT = year.filter(a => a.tracked), yearText = (span(ys, d) > 334 ? 'The 12 months to ' + day(d) : 'From ' + day(first) + ', when your data starts, to ' + day(d)) + '. ';
-    $('c3').closest('.card').hidden = !YT.length;   // needs recruiter activity, known from trackedFrom
+    const year = apps.filter(a => a.applied_on >= ys), yearText = (span(ys, d) > 334 ? 'The 12 months to ' + day(d) : 'From ' + day(first) + ', when your data starts, to ' + day(d)) + '. ';
     // applications over time
     const g = S.grain, cs = g === 'day' ? [add(d, -29), first].sort()[1] : ys, trend = year.filter(a => a.applied_on >= cs), trendText = g === 'day' ? 'The ' + num(span(cs, d)) + ' days to ' + day(d) + '. ' : yearText;   // daily bars cover 30 days
     const keys = keysFor(cs, d, g), at = new Map(keys.map((k, i) => [k, i])), zero = () => keys.map(() => 0), nk = zero(), cl = zero(), dr = zero(), nd = zero(), lk = zero(), rf = zero();
@@ -224,9 +215,6 @@
     const sentBars = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) };
     JobCharts.legend('c2-legend', [sentBars, ...s2]); JobCharts.draw('c2', { type: 'line', strip: sentBars, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
-    // funnel
-    $('c3-note').textContent = yearText + 'Naukri Easy Apply applications' + (ys < trackedFrom ? ' sent from ' + day(trackedFrom) + ' on.' : '.');
-    bars('c3', YT.length ? [['Sent', () => true], ['Viewed', viewed], ['Resume viewed', (a, x) => has(a, 'resume_viewed', x)], ['Contact details opened', (a, x) => has(a, 'contact_viewed', x)], ['Shortlisted', (a, x) => has(a, 'shortlisted', x)], ['Contacted by email', (a, x) => has(a, 'emailed', x)], ['Interviewed', (a, x) => has(a, 'interviewed', x)]].map(([l, fn]) => [l, count(YT)(fn)]) : [], YT.length);
 
     // recruiters per month
     const mk = keysFor(ys, d, 'month'), yM = msgs.filter(m => m.received_on >= ys), cnt = f => mk.map(k => yM.filter(m => f(m) && bucket(m.received_on, 'month') === k).length);
@@ -239,18 +227,13 @@
     const s6 = [['First round', 'var(--s1)', r => r.round_no === 1], ['Second round', 'var(--s2)', r => r.round_no === 2], ['Third round', 'var(--s3)', r => r.round_no >= 3], ['Intro or screening call', 'var(--s4)', r => !r.round_no]].map(([name, color, v]) => ({ name, color, values: im(v) })).filter(s => s.values.some(Boolean));
     $('c6-note').textContent = yearText + 'From the invites in your Gmail. A round counts as attended unless it was moved or you wrote that you could not join.';
     JobCharts.legend('c6-legend', s6); JobCharts.draw('c6', { type: 'bar', labels: s6.length ? mk.map(k => short(k, 'month')) : [], series: s6, fmt: num });
-    const intNow = ints.filter(i => i.seen.some(r => (r.held_on || r.invited_on) >= ys && (r.held_on || r.invited_on) <= d)), ends = new Map(); for (const i of intNow) ends.set(i.st, (ends.get(i.st) || 0) + 1);
-    const rank = l => l === 'Offer' ? 0 : l === 'Scheduled' ? 1 : l.startsWith('Waiting') ? 2 : l === 'On hold' ? 3 : l.startsWith('Not selected') ? 9 - (+l.slice(-1) || 0) : 10;
-    $('c7-note').textContent = intNow.length ? yearText + num(intNow.length) + (intNow.length === 1 ? ' process' : ' processes') + ' with the latest result. With no next round or offer ' + WAIT + ' days after the last one, it counts as not selected.' : yearText + 'No interviews.';
-    bars('c7', [...ends].sort((a, b) => rank(a[0]) - rank(b[0])), intNow.length);
 
     // comparison
-    // an interview belongs to the date you applied, or to its first invite when that date is not known
-    const led = ints.filter(i => i.went.length && inRange(i.applied_on || i.seen[0].invited_on)), rowOf = (l, list, n, got, sub) => ({ l, list, n, got, sub });
-    const chan = Object.keys(LABEL).map(c => { const list = now.filter(a => a.channel === c); return rowOf(LABEL[c], c === 'Naukri' ? T : list, list.length + (c === 'Naukri' ? sent - now.length : 0), led.filter(i => i.channel === c).length, c); }).filter(r => r.n || r.got);
+    const rowOf = (l, list, n, got, sub) => ({ l, list, n, got, sub });
+    const chan = Object.keys(LABEL).map(c => { const list = now.filter(a => a.channel === c); return rowOf(LABEL[c], c === 'Naukri' ? T : list, list.length + (c === 'Naukri' ? sent - now.length : 0), wNow.filter(x => x.ch === c).length, c); }).filter(r => r.n || r.got);
     const kinds = [['A recruiter invited you', T.filter(a => a.invited)], ['You found the job', T.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', T.filter(a => !a.invited && a.sent_by === 'Claude')], ['Relevant jobs', T.filter(a => a.relevant)], ['Not relevant jobs', T.filter(a => !a.relevant)]].filter(r => r[1].length).map(([l, x]) => rowOf(l, x, x.length, count(x)((a, y) => has(a, 'interviewed', y))));
-    $('c5-note').textContent = 'Applications sent in these dates. Interviewed counts the applications that led to an interview you attended, whenever it took place.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (kinds.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : '');
-    const share = (r, f, ok) => ok && r.list.length ? pct(rate(r.list, f)) : '—', cells5 = r => [[r.l, 'w'], [num(r.n), 'n'], [share(r, viewed, !r.sub || ['Naukri', 'LinkedIn', 'Referred'].includes(r.sub)), 'n'], [share(r, contacted, true), 'n'], [share(r, (a, x) => has(a, 'shortlisted', x), !r.sub || r.sub === 'Naukri'), 'n'], [r.got ? num(r.got) + (r.n ? ' (' + (100 * r.got / r.n < .1 ? 'under 0.1%' : pct(100 * r.got / r.n)) + ')' : '') : '0', 'n']];
+    $('c5-note').textContent = 'Applications sent in these dates. Interviews are the rounds that took place in these dates, also for older applications.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (kinds.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : '');
+    const share = (r, f, ok) => ok && r.list.length ? pct(rate(r.list, f)) : '—', cells5 = r => [[r.l, 'w'], [num(r.n), 'n'], [share(r, viewed, !r.sub || ['Naukri', 'LinkedIn', 'Referred'].includes(r.sub)), 'n'], [share(r, contacted, true), 'n'], [share(r, (a, x) => has(a, 'shortlisted', x), !r.sub || r.sub === 'Naukri'), 'n'], [r.sub ? num(r.got) : r.got ? num(r.got) + (r.n ? ' (' + (100 * r.got / r.n < .1 ? 'under 0.1%' : pct(100 * r.got / r.n)) + ')' : '') : '0', 'n']];
     table('c5', chan, cells5, 'No applications in these dates.');
     $('c5b').closest('.scroll').hidden = !kinds.length; table('c5b', kinds, cells5, '');
   }
