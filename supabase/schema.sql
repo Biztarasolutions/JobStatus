@@ -13,7 +13,7 @@ create table if not exists public.job_applications (
 );
 
 alter table public.job_applications
-  add column if not exists channel text not null default 'Naukri',   -- 'Naukri', 'Naukri Direct' (company link opened from Naukri) or 'Others'
+  add column if not exists channel text not null default 'Naukri',   -- 'Naukri', 'Naukri Direct' (company link opened from Naukri), 'LinkedIn' (Easy Apply) or 'Others'
   add column if not exists source  text not null default 'Naukri',   -- where it was sent
   add column if not exists invited boolean not null default false,   -- a recruiter invited you first
   add column if not exists tracked boolean not null default true,    -- recruiter activity is visible
