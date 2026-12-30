@@ -73,9 +73,11 @@
     return m.replied_on && m.replied_on <= d ? 'Replied' : m.relevant ? 'Not replied' : 'Not relevant';      // only a reply sent from Gmail counts
   }
 
-  // Interviews: a round that was not moved counts as attended. No offer 30 days after the last round counts as a no.
+  // Interviews always show the latest result, whatever dates are picked. A round that was not moved counts as attended.
+  // No next round or offer 30 days after the last round counts as a no, also when it was put on hold.
   const WAIT = 30, roundName = r => r.round_no ? 'round ' + r.round_no : r.label.toLowerCase();
-  function interviewsOn(d) {
+  function interviews() {
+    const now = iso(Date.now() + 19800000), d = now > last ? now : last;      // today in India
     return $('fit').value === 'no' ? [] : data.ints.filter(i => (!$('channel').value || i.channel === $('channel').value) && (!$('by').value || i.sent_by === $('by').value)).map(i => {
       const seen = i.rounds.filter(r => r.invited_on <= d), went = seen.filter(r => r.attended && r.held_on <= d), next = seen.find(r => r.attended && r.held_on > d), end = went[went.length - 1];
       let st, cls, why = i.note;
@@ -83,9 +85,9 @@
       else if (next) [st, cls, why] = ['Scheduled', 'good', next.label + ' on ' + day(next.held_on)];
       else if (!end) [st, cls] = ['Did not take place', 'none'];
       else if (i.rejected_on && i.rejected_on <= d) [st, cls, why] = ['Not selected after ' + roundName(end), 'bad', 'They emailed you on ' + day(i.rejected_on)];
-      else if (i.on_hold_on && i.on_hold_on <= d) [st, cls] = ['On hold', 'none'];
-      else if (add(end.held_on, WAIT) < d) [st, cls, why] = ['Not selected after ' + roundName(end), 'bad', 'No offer came'];
-      else [st, cls, why] = ['Waiting for the result', 'good', 'Finished ' + roundName(end)];
+      else if (i.on_hold_on && i.on_hold_on <= d && add(i.on_hold_on, WAIT) >= d) [st, cls] = ['On hold', 'none'];
+      else if (add(end.held_on, WAIT) < d) [st, cls, why] = ['Not selected after ' + roundName(end), 'bad', i.on_hold_on ? 'Put on hold, then no next round within ' + WAIT + ' days' : 'No next round or offer within ' + WAIT + ' days'];
+      else [st, cls, why] = ['Waiting for the result', 'good', 'Finished ' + roundName(end) + '. Counts as not selected after ' + day(add(end.held_on, WAIT))];
       return { ...i, seen, went, end, st, cls, why: why || '' };
     }).filter(i => i.seen.length);
   }
@@ -150,7 +152,7 @@
     tile('green', 'Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)));
     tile('pink', 'Recruiters reached out', mNow.length, msgs.length * len / allDays, false, num(mNow.filter(m => m.kind === 'Email').length) + ' emails and messages, ' + num(mNow.filter(m => m.kind === 'Naukri invite').length) + ' Naukri invites, ' + num(mNow.filter(m => m.kind === 'Referral').length) + ' referrals');
     tile('pink', 'You replied', rr(needNow), rr(need), true, num(needNow.filter(done).length) + ' of ' + num(needNow.length) + ($('fit').value ? '' : ' relevant') + ' recruiter messages, from Gmail');
-    const ints = interviewsOn(d), went = ints.flatMap(i => i.went.map(r => ({ ...r, co: i.company, ch: i.channel }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
+    const ints = interviews(), went = ints.flatMap(i => i.went.filter(r => r.held_on <= d).map(r => ({ ...r, co: i.company, ch: i.channel }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
     tile('green', 'Interview rounds attended', wNow.length, went.length * len / allDays, false, (wNow.length ? 'With ' + num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies') + '. Rounds: ' + Object.keys(LABEL).map(c => [c, wNow.filter(r => r.ch === c).length]).filter(x => x[1]).map(x => num(x[1]) + ' ' + LABEL[x[0]]).join(', ') : 'None in these dates'));
     tile('blue', 'Not selected', rate(E, (a, x) => has(a, 'rejected', x)), rate(EA, (a, x) => has(a, 'rejected', x)), true, E.length ? num(count(E)((a, x) => has(a, 'rejected', x))) + ' of ' + num(E.length) + ' applications' : of(viewed), true);
 
@@ -192,7 +194,7 @@
     JobCharts.legend('c6-legend', s6); JobCharts.draw('c6', { type: 'bar', labels: s6.length ? mk.map(k => short(k, auto)) : [], series: s6, fmt: num });
     const intNow = ints.filter(intInRange), ends = new Map(); for (const i of intNow) ends.set(i.st, (ends.get(i.st) || 0) + 1);
     const rank = l => l === 'Offer' ? 0 : l === 'Scheduled' ? 1 : l.startsWith('Waiting') ? 2 : l === 'On hold' ? 3 : l.startsWith('Not selected') ? 9 - (+l.slice(-1) || 0) : 10;
-    $('c7-note').textContent = intNow.length ? num(intNow.length) + (intNow.length === 1 ? ' process' : ' processes') + ' with a round in these dates. Results as of ' + day(d) + '. With no offer ' + WAIT + ' days after the last round, it counts as not selected.' : 'No interviews in these dates.';
+    $('c7-note').textContent = intNow.length ? num(intNow.length) + (intNow.length === 1 ? ' process' : ' processes') + ' with a round in these dates, with the latest result. With no next round or offer ' + WAIT + ' days after the last one, it counts as not selected.' : 'No interviews in these dates.';
     bars('c7', [...ends].sort((a, b) => rank(a[0]) - rank(b[0])), intNow.length);
 
     // comparison
@@ -213,9 +215,9 @@
     table('todo', data.todo.filter(t => t.opened_on <= d && (!t.closed_on || t.closed_on > d)), t => [[t.kind, 'd'], [t.item, 'w'], [t.detail, 'w'], [day(t.opened_on), 'd']], 'Nothing was open on ' + day(d) + '.');
 
     const two = (a, b) => { const e = document.createElement('div'), s = document.createElement('small'); e.append(a); if (b) { s.textContent = b; e.append(document.createElement('br'), s); } return e; };
-    const lastDate = i => (i.end || i.seen[i.seen.length - 1]).held_on, ints = interviewsOn(d).filter(intInRange).sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
+    const lastDate = i => (i.end || i.seen[i.seen.length - 1]).held_on, ints = interviews().filter(intInRange).sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
     const nr = ints.reduce((t, i) => t + i.went.filter(r => inRange(r.held_on)).length, 0);
-    $('int-note').textContent = num(nr) + (nr === 1 ? ' round' : ' rounds') + ' attended in these dates, in ' + num(ints.length) + (ints.length === 1 ? ' process' : ' processes') + '. Each process shows all its rounds. A round counts as attended unless it was moved or you wrote that you could not join. With no offer ' + WAIT + ' days after the last round, it counts as not selected. Tests are not counted.';
+    $('int-note').textContent = num(nr) + (nr === 1 ? ' round' : ' rounds') + ' attended in these dates, in ' + num(ints.length) + (ints.length === 1 ? ' process' : ' processes') + '. Each process shows all its rounds. A round counts as attended unless it was moved or you wrote that you could not join. The result is always the latest one. With no next round or offer ' + WAIT + ' days after the last one, it counts as not selected. Tests are not counted.';
     table('ints', ints, i => {
       const l = document.createElement('div');
       i.seen.forEach((r, n) => { if (n) l.append(document.createElement('br')); l.append((r.round_no ? r.round_no + '. ' : '') + r.label + ', ' + day(r.held_on) + (r.attended ? '' : ' (not attended)')); if (r.moved_from) { const s = document.createElement('small'); s.textContent = ' moved from ' + short(r.moved_from); l.append(s); } });
