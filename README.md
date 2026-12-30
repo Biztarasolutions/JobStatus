@@ -28,7 +28,9 @@ select private.sync_job_status('{
 }');
 ```
 
-Other keys are `events` (viewed, contacted and so on), `messages` (recruiters who wrote to you) and `daily`. `relevant` is false for jobs outside your profile, such as data engineering. `channel` is `Naukri`, `Naukri Direct` for a company link opened from Naukri, or `Direct` for a career site found any other way. The comment above the function in `supabase/schema.sql` lists every field.
+Other keys are `events` (viewed, contacted and so on), `messages` (recruiters who wrote to you), `interviews` (each company with its rounds) and `daily`.
+
+Interview rounds count as attended unless they were moved or you wrote that you could not join. With no offer 30 days after the last round, the page shows the process as not selected at that round. `relevant` is false for jobs outside your profile, such as data engineering. `channel` is `Naukri`, `Naukri Direct` for a company link opened from Naukri, or `Others` for a career site found any other way. A message `source` of `Naukri` counts as Naukri, anything else counts as Others. The comment above the function in `supabase/schema.sql` lists every field.
 
 For a large load, import a CSV with the columns `id` and `payload` into `private.sync_inbox`, then run `select private.sync_job_status(payload::jsonb) from private.sync_inbox order by id;` and empty the table.
 

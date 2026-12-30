@@ -13,7 +13,7 @@ create table if not exists public.job_applications (
 );
 
 alter table public.job_applications
-  add column if not exists channel text not null default 'Naukri',   -- 'Naukri', 'Naukri Direct' (company link opened from Naukri) or 'Direct'
+  add column if not exists channel text not null default 'Naukri',   -- 'Naukri', 'Naukri Direct' (company link opened from Naukri) or 'Others'
   add column if not exists source  text not null default 'Naukri',   -- where it was sent
   add column if not exists invited boolean not null default false,   -- a recruiter invited you first
   add column if not exists tracked boolean not null default true,    -- recruiter activity is visible
@@ -46,7 +46,32 @@ create table if not exists public.recruiter_messages (
   followed_up_on date,                         -- the recruiter wrote again after your reply
   application_id text
 );
-alter table public.recruiter_messages add column if not exists relevant boolean not null default true;
+alter table public.recruiter_messages
+  add column if not exists relevant boolean not null default true,
+  add column if not exists source text not null default 'Email';   -- 'Naukri', or where else it came from: 'Email', 'LinkedIn' and so on
+
+-- One row per company and role that interviewed you, and one per round.
+create table if not exists public.interview_processes (
+  id          text primary key,
+  company     text not null,
+  role        text,
+  rejected_on date,                            -- they emailed you a no
+  offered_on  date,
+  on_hold_on  date,
+  note        text
+);
+create table if not exists public.interview_rounds (
+  process_id text not null references public.interview_processes(id) on delete cascade,
+  label      text not null,
+  round_no   int,                              -- empty for intro and screening calls
+  invited_on date not null,
+  held_on    date not null,                    -- the final date, after any change
+  moved_from date,
+  attended   boolean not null default true,    -- true unless it was moved or you wrote that you could not join
+  primary key (process_id, label, held_on)
+);
+
+update public.job_applications set channel = 'Others' where channel = 'Direct';   -- old name
 
 -- One row per application per day it was checked.
 create table if not exists public.job_status_daily (
@@ -114,7 +139,8 @@ declare t text;
 begin
   foreach t in array array['job_applications','job_status_daily','account_checks',
                            'recruiter_outcomes_daily','job_rejections','todo_items',
-                           'application_events','naukri_daily_applies','recruiter_messages'] loop
+                           'application_events','naukri_daily_applies','recruiter_messages',
+                           'interview_processes','interview_rounds'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
@@ -133,7 +159,8 @@ create table if not exists private.sync_inbox (id int primary key, payload text 
 --   applications: [{id, applied_on?, company, role, location, round?, posted?, channel?, source?, invited?, tracked?, sent_by?, relevant?}]
 --   events:       [{id, event, on}]
 --   daily:        [{on, count}]
---   messages:     [{id, on, kind, sender, company, subject, topic, needs_reply, replied_on?, followed_up_on?, application_id?, relevant?}]
+--   messages:     [{id, on, kind, sender, company, subject, topic, needs_reply, replied_on?, followed_up_on?, application_id?, relevant?, source?}]
+--   interviews:   [{id, company, role, rejected_on?, offered_on?, on_hold_on?, note?, rounds: [{label, round_no?, invited_on, held_on, moved_from?, attended?}]}]
 --   status:       [{id, status?, applicants?, opened?, early?}]
 --   checks:       [{at, total, actions}]
 --   outcomes:     [{outcome, count}]
@@ -162,11 +189,22 @@ begin
   select x."on", x.count from jsonb_to_recordset(coalesce(p->'daily', '[]')) as x("on" date, count int)
   on conflict (applied_on) do update set count = excluded.count;
 
-  insert into public.recruiter_messages (id, received_on, kind, sender, company, subject, topic, needs_reply, replied_on, followed_up_on, application_id, relevant)
-  select x.id, coalesce(x."on", d), x.kind, x.sender, x.company, x.subject, x.topic, coalesce(x.needs_reply, true), x.replied_on, x.followed_up_on, x.application_id, coalesce(x.relevant, true)
-  from jsonb_to_recordset(coalesce(p->'messages', '[]')) as x(id text, "on" date, kind text, sender text, company text, subject text, topic text, needs_reply boolean, replied_on date, followed_up_on date, application_id text, relevant boolean)
+  insert into public.recruiter_messages (id, received_on, kind, sender, company, subject, topic, needs_reply, replied_on, followed_up_on, application_id, relevant, source)
+  select x.id, coalesce(x."on", d), x.kind, x.sender, x.company, x.subject, x.topic, coalesce(x.needs_reply, true), x.replied_on, x.followed_up_on, x.application_id, coalesce(x.relevant, true), coalesce(x.source, case when x.kind = 'Email' then 'Email' else 'Naukri' end)
+  from jsonb_to_recordset(coalesce(p->'messages', '[]')) as x(id text, "on" date, kind text, sender text, company text, subject text, topic text, needs_reply boolean, replied_on date, followed_up_on date, application_id text, relevant boolean, source text)
   on conflict (id) do update set needs_reply = excluded.needs_reply, replied_on = excluded.replied_on, followed_up_on = excluded.followed_up_on,
-    application_id = excluded.application_id, subject = excluded.subject, topic = excluded.topic, company = excluded.company, relevant = excluded.relevant;
+    application_id = excluded.application_id, subject = excluded.subject, topic = excluded.topic, company = excluded.company, relevant = excluded.relevant, source = excluded.source;
+
+  insert into public.interview_processes (id, company, role, rejected_on, offered_on, on_hold_on, note)
+  select x.id, x.company, x.role, x.rejected_on, x.offered_on, x.on_hold_on, x.note
+  from jsonb_to_recordset(coalesce(p->'interviews', '[]')) as x(id text, company text, role text, rejected_on date, offered_on date, on_hold_on date, note text)
+  on conflict (id) do update set company = excluded.company, role = excluded.role, rejected_on = excluded.rejected_on,
+    offered_on = excluded.offered_on, on_hold_on = excluded.on_hold_on, note = excluded.note;
+  delete from public.interview_rounds r using jsonb_array_elements(coalesce(p->'interviews', '[]')) e where r.process_id = e->>'id';
+  insert into public.interview_rounds (process_id, label, round_no, invited_on, held_on, moved_from, attended)
+  select e->>'id', x.label, x.round_no, x.invited_on, x.held_on, x.moved_from, coalesce(x.attended, true)
+  from jsonb_array_elements(coalesce(p->'interviews', '[]')) e,
+    jsonb_to_recordset(e->'rounds') as x(label text, round_no int, invited_on date, held_on date, moved_from date, attended boolean);
 
   insert into public.job_status_daily (application_id, status_date, status, applicants, opened, early)
   select x.id, d, coalesce(x.status, 'Sent'), x.applicants, x.opened, x.early
