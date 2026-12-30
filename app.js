@@ -151,18 +151,29 @@
     tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, '');
     {   // total and growth on one line, then a slim bar with the share of each channel and its change against the average share
       const c = box.lastElementChild, top = document.createElement('div'), growth = c.querySelector('.cmp'), el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
-      const mark = (x, text) => el('span', x > 0 ? 'up' : x < 0 ? 'down' : '', x ? (x > 0 ? '▲ ' : '▼ ') + text : '');
+      const mark = (x, text) => el('span', 'pill' + (x > 0 ? ' pos' : x < 0 ? ' neg' : ''), (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '') + text);
+      const svg = (cls, box, label, shapes) => { const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'svg'); g.setAttribute('viewBox', box); g.setAttribute('class', cls); label ? (g.setAttribute('role', 'img'), g.setAttribute('aria-label', label)) : g.setAttribute('aria-hidden', 'true'); for (const [tag, at] of shapes) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); g.append(e); } if (label) { const t = document.createElementNS(NS, 'title'); t.textContent = label; g.prepend(t); } return g; };
+      const icon = el('span', 'icon'); icon.append(svg('', '0 0 24 24', '', [['path', { d: 'M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.500a.55.55 0 0 1 0-1Z' }]])); c.querySelector('p').prepend(icon);
       c.classList.add('sent'); c.lastElementChild.remove(); top.className = 'top'; top.append(c.querySelector('b'));
       if (growth) { const g = Math.round(100 * (sent * appSpan / (sentAll * len) - 1)); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; growth.replaceChildren(mark(g, num(Math.abs(g)) + '%')); top.append(growth); }
+      // jobs sent per month, for the 12 months that end on the To date
+      let m0 = bucket(d, 'month'); for (let i = 0; i < 11; i++) m0 = bucket(add(m0, -1), 'month'); if (m0 < first) m0 = bucket(first, 'month');
+      const mk = keysFor(m0, d, 'month'), mv = mk.map(() => 0), mi = new Map(mk.map((k, i) => [k, i])), hit = (x, k) => { if (x >= m0 && x <= d) mv[mi.get(bucket(x, 'month'))] += k; };
+      for (const a of apps) hit(a.applied_on, 1); for (const x of dailyOn()) hit(x.applied_on, x.count);
+      if (mk.length > 1 && Math.max(...mv)) {
+        const P = mv.map((v, i) => [5 + i * 90 / (mk.length - 1), 33 - 27 * v / Math.max(...mv)]), e = P[P.length - 1]; let p = 'M' + P[0].join(' ');
+        for (let i = 1; i < P.length; i++) { const m = (P[i - 1][0] + P[i][0]) / 2; p += 'C' + [m, P[i - 1][1], m, P[i][1], ...P[i]].join(' '); }
+        top.append(svg('spark', '0 0 100 38', 'Per month: ' + mk.map((k, i) => short(k, 'month') + ' ' + num(mv[i])).join(', '), [['path', { d: p + 'L95 36L5 36Z', class: 'area' }], ['path', { d: p, class: 'line' }], ['circle', { cx: e[0], cy: e[1], r: 2.8 }]]));
+      }
       c.append(top);
       const n = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0);
       const parts = [['Naukri', 'Naukri', 1], ['LinkedIn', 'LinkedIn', 5], ['Naukri Direct', 'N-Comp', 4], ['Referred', 'Ref', 6], ['Others', 'Others', 2]].map(([ch, short, k]) => ({ ch, short, color: 'var(--s' + k + ')', now: n(now, ch, from), all: n(apps, ch, first) })).filter(p => p.all);
       if (sent && parts.length > 1) {
         const bar = el('div', 'split'), rows = el('div', 'shares' + (whole ? ' plain' : ''));
         for (const p of parts) {
-          const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = Math.round(a - b), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%', r = el('div', 'row' + (p.now ? '' : ' off')), dot = el('i', '');
+          const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = Math.round(a - b), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%', r = el('div', 'row'), dot = el('i', '');
           r.title = LABEL[p.ch] + ': ' + num(p.now) + ' of ' + num(sent) + ', ' + pct(a) + (whole ? '' : '. Average share ' + pct(b));
-          dot.style.background = p.color; r.append(dot, el('span', 'l', p.short), el('span', 'v', whole0(a)), whole ? '' : x ? mark(x, Math.abs(x) + ' pts') : el('span', '', '0 pts')); rows.append(r);
+          dot.style.background = p.color; r.append(dot, el('span', 'l', p.short), el('span', 'v', whole0(a)), whole ? '' : mark(x, Math.abs(x) + ' pts')); rows.append(r);
           if (p.now) { const seg = el('i', ''); seg.style.cssText = 'flex:' + p.now + ' 1 0;background:' + p.color; seg.title = r.title; bar.append(seg); }
         }
         c.append(bar, rows);
