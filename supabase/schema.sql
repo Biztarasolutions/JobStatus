@@ -46,12 +46,6 @@ create table if not exists public.recruiter_messages (
   application_id text
 );
 
--- Messages you marked as handled outside Gmail, such as by phone.
-create table if not exists public.message_marks (
-  message_id text primary key references public.recruiter_messages(id) on delete cascade,
-  handled_on date not null default current_date
-);
-
 -- One row per application per day it was checked.
 create table if not exists public.job_status_daily (
   application_id text not null references public.job_applications(id) on delete cascade,
@@ -118,7 +112,7 @@ declare t text;
 begin
   foreach t in array array['job_applications','job_status_daily','account_checks',
                            'recruiter_outcomes_daily','job_rejections','todo_items',
-                           'application_events','naukri_daily_applies','recruiter_messages','message_marks'] loop
+                           'application_events','naukri_daily_applies','recruiter_messages'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
@@ -127,11 +121,7 @@ begin
   end loop;
 end $$;
 
-grant insert, delete on public.message_marks to authenticated;
-drop policy if exists viewer_add on public.message_marks;
-create policy viewer_add on public.message_marks for insert to authenticated with check ((select private.is_viewer()));
-drop policy if exists viewer_remove on public.message_marks;
-create policy viewer_remove on public.message_marks for delete to authenticated using ((select private.is_viewer()));
+drop table if exists public.message_marks;   -- from an earlier version
 
 -- Large loads: import a CSV here, then run
 --   select private.sync_job_status(payload::jsonb) from private.sync_inbox order by id;

@@ -8,7 +8,6 @@
   const day = d => utc(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const short = (d, g) => utc(d).toLocaleDateString('en-GB', g === 'month' ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const bucket = (d, g) => g === 'month' ? d.slice(0, 7) + '-01' : add(d, -((utc(d).getUTCDay() + 6) % 7));
-  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const S = { date: null, page: 'summary', period: 30, grain: 'month', msgs: 50, apps: 100, days: 30 };
   let data = null, firstApp = null, first = null, last = null, userId = null, trackedFrom = null;
 
@@ -25,10 +24,10 @@
   async function load() {
     $('message').textContent = 'Loading…'; for (const p of ['bar', 'summary', 'details']) $(p).hidden = true;
     try {
-      const [apps, status, events, daily, messages, marks, todo] = await Promise.all([
+      const [apps, status, events, daily, messages, todo] = await Promise.all([
         all('job_applications', ['applied_on', 'id']), all('job_status_daily', ['status_date', 'application_id']), all('application_events', ['event_date', 'application_id', 'event']),
-        all('naukri_daily_applies', ['applied_on']), all('recruiter_messages', ['received_on', 'id']), all('message_marks', ['message_id']), all('todo_items', ['opened_on', 'item'])]);
-      data = { apps, status, daily, messages, marks: new Map(marks.map(m => [m.message_id, m.handled_on])), todo };
+        all('naukri_daily_applies', ['applied_on']), all('recruiter_messages', ['received_on', 'id']), all('todo_items', ['opened_on', 'item'])]);
+      data = { apps, status, daily, messages, todo };
       const by = new Map(apps.map(a => [a.id, a])); for (const a of apps) a.ev = {};
       for (const e of events) if (by.has(e.application_id)) by.get(e.application_id).ev[e.event] = e.event_date;
     } catch (e) { $('message').textContent = 'The data could not be loaded: ' + e.message; return; }
@@ -58,9 +57,7 @@
   }
   function msgStatus(m, d) {
     if (m.kind !== 'Email') return m.replied_on && m.replied_on <= d ? 'Applied' : 'No application found';
-    const h = data.marks.get(m.id); if (h && h <= d) return 'Handled';
-    if (m.replied_on && m.replied_on <= d) return m.followed_up_on && m.followed_up_on <= d ? 'Waiting on you' : 'Replied';
-    return m.needs_reply ? 'Not replied' : 'No reply needed';
+    return m.replied_on && m.replied_on <= d ? 'Replied' : 'Not replied';      // only a reply sent from Gmail counts
   }
 
   function table(id, rows, cells, empty) {
@@ -88,7 +85,7 @@
     $('kpi-note').textContent = (whole ? '' : 'Compared with your average up to this date. ') + ($('channel').value === 'Direct' ? 'Direct applications show only what companies emailed you.' : 'Percentages cover the Naukri applications sent in this period, from ' + day(trackedFrom) + ' on.') + (!whole && S.period <= 7 ? ' Recruiters often take days to look, so recent applications start low.' : '');
     const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, d)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
-    const msgs = data.messages.filter(m => m.received_on <= d), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && m.needs_reply), needNow = need.filter(m => m.received_on >= from), done = m => ['Replied', 'Handled', 'Waiting on you'].includes(msgStatus(m, d));
+    const msgs = data.messages.filter(m => m.received_on <= d), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email'), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
     const rr = l => l.length ? 100 * l.filter(done).length / l.length : null, per = S.period === 1 ? ' a day' : ' per ' + len + ' days', box = $('tiles'); box.replaceChildren();
     const count = l => f => l.filter(a => f(a, d)).length;
     const tile = (name, value, avg, isPct, sub, lowerIsBetter) => {
@@ -107,7 +104,7 @@
     tile('Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)));
     tile('Not selected', rate(E, (a, x) => has(a, 'rejected', x)), rate(EA, (a, x) => has(a, 'rejected', x)), true, num(count(E)((a, x) => has(a, 'rejected', x))) + ' of ' + num(E.length) + ' applications', true);
     tile('Recruiters reached out', mNow.length, msgs.length * len / span, false, num(mNow.filter(m => m.kind === 'Email').length) + ' emails, ' + num(mNow.filter(m => m.kind !== 'Email').length) + ' Naukri invites');
-    tile('You replied', rr(needNow), rr(need), true, num(needNow.filter(done).length) + ' of ' + num(needNow.length) + ' emails that needed a reply');
+    tile('You replied', rr(needNow), rr(need), true, num(needNow.filter(done).length) + ' of ' + num(needNow.length) + ' recruiter emails, from Gmail');
 
     // applications over time
     const g = S.grain, start = g === 'month' ? firstApp : [add(d, -7 * 25), first].sort()[1], keys = []; for (let k = bucket(start, g); k <= d; k = g === 'month' ? bucket(add(k, 32), g) : add(k, 7)) keys.push(k);
@@ -147,24 +144,20 @@
 
   // ---- page 2
   const cut = (id, rows, key, stepBy) => { $(id).hidden = rows.length <= S[key]; $(id).onclick = () => { S[key] += stepBy; details(); }; return rows.slice(0, S[key]); };
-  async function mark(m, on) {
-    const { error } = on ? await db.from('message_marks').insert({ message_id: m.id, handled_on: S.date < today() ? S.date : today() }) : await db.from('message_marks').delete().eq('message_id', m.id);
-    if (error) { $('message').textContent = 'That change was not saved: ' + error.message; return; }
-    $('message').textContent = ''; on ? data.marks.set(m.id, S.date < today() ? S.date : today()) : data.marks.delete(m.id); details();
-  }
   function details() {
     const d = S.date;
     table('todo', data.todo.filter(t => t.opened_on <= d && (!t.closed_on || t.closed_on > d)), t => [[t.kind, 'd'], [t.item, 'w'], [t.detail, 'w'], [day(t.opened_on), 'd']], 'Nothing was open on this date.');
 
-    const open = s => s === 'Not replied' || s === 'Waiting on you', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
+    const open = s => s === 'Not replied', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
     const base = data.messages.filter(m => m.received_on <= d).map(m => ({ ...m, st: msgStatus(m, d) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
-    const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'open' ? open(m.st) : m.st === want)) && (!q || [m.sender, m.company, m.subject].join(' ').toLowerCase().includes(q)));
-    $('msg-note').textContent = num(openNow.length) + ' emails without your reply, ' + num(openNow.filter(m => m.received_on > add(d, -30)).length) + ' of them from the last 30 days. Calls and WhatsApp are not seen, so mark those as handled.';
+    const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied') === ['Replied', 'Applied'].includes(m.st)) && (!q || [m.sender, m.company, m.subject].join(' ').toLowerCase().includes(q)));
+    $('msg-note').textContent = num(openNow.length) + ' emails without your reply, ' + num(openNow.filter(m => m.received_on > add(d, -30)).length) + ' of them from the last 30 days. Only a reply sent from Gmail counts as replied.';
     table('msgs', cut('msgs-more', ms, 'msgs', 100), m => {
       const from = document.createElement('div'), s = document.createElement('small'); from.append(m.sender || '—'); if (m.company && m.company !== m.sender) { s.textContent = m.company; from.append(document.createElement('br'), s); }
       const a = document.createElement('a'); a.textContent = 'Open'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://mail.google.com/mail/#all/' + encodeURIComponent(m.id);
-      const act = document.createElement('div'); act.append(a); if (m.kind === 'Email' && (open(m.st) || m.st === 'Handled')) act.append(' ', button(m.st === 'Handled' ? 'Undo' : 'Mark handled', () => mark(m, m.st !== 'Handled')));
-      return [[day(m.received_on), 'd'], [from, 'w'], [m.subject, 'w'], [m.kind === 'Email' ? m.topic : 'Naukri invite', 'd'], [tag(m.st, open(m.st) ? 'bad' : ['Replied', 'Applied', 'Handled'].includes(m.st) ? 'good' : 'none')], [act, 'd']];
+      const st = document.createElement('div'); st.append(tag(m.st, open(m.st) ? 'bad' : ['Replied', 'Applied'].includes(m.st) ? 'good' : 'none'));
+      if (m.st === 'Replied' && m.followed_up_on && m.followed_up_on <= d) { const n = document.createElement('small'); n.textContent = 'They wrote again ' + day(m.followed_up_on); st.append(document.createElement('br'), n); }
+      return [[day(m.received_on), 'd'], [from, 'w'], [m.subject, 'w'], [m.kind === 'Email' ? m.topic : 'Naukri invite', 'd'], [st, 'd'], [a, 'd']];
     }, 'No messages match.');
 
     const latest = new Map(); for (const s of data.status) { if (s.status_date > d) break; const p = latest.get(s.application_id) || {}; latest.set(s.application_id, { applicants: s.applicants ?? p.applicants, opened: s.opened ?? p.opened }); }
