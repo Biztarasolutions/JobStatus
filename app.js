@@ -175,14 +175,14 @@
     $('c1-note').textContent = trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : '');
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
-    // response rate by the week or month sent
-    const g2 = g === 'day' ? 'week' : g, k2 = keysFor(ys, d, g2);   // single days have too few applications for a percentage
-    const by = (l, f) => k2.map(k => l.filter(a => bucket(a.applied_on, g2) === k)).map(c => c.length >= 5 ? rate(c, f) : null), YL = year.filter(a => a.channel === 'LinkedIn'), ch = $('channel').value;
-    const s2 = [['Naukri: viewed', 'var(--s1)', YT, viewed], ['Naukri: resume viewed', 'var(--s2)', YT, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', YT, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', year, contacted]] : [])]
-      .map(([name, color, l, f]) => ({ name, color, values: by(l, f) })).filter(s => s.values.some(v => v != null));
+    // recruiter actions, counted on the date they happened, also on applications sent earlier
+    const ch = $('channel').value, firstOn = (a, f) => Object.values(a.ev).sort().find(x => f(a, x)), knownFrom = bucket(trackedFrom, g);
+    const by = (l, f) => { const v = zero(); for (const a of l) { const on = firstOn(a, f); if (on && on >= cs && on <= d) v[at.get(bucket(on, g))]++; } return v; }, YL = apps.filter(a => a.channel === 'LinkedIn');
+    const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
+      .map(([name, color, l, f]) => ({ name, color, values: l === TA ? by(l, f).map((v, i) => keys[i] < knownFrom ? null : v) : by(l, f) })).filter(s => s.values.some(Boolean));
     $('c2').closest('.card').hidden = !s2.length;
-    $('c2-note').textContent = yearText + 'Share of the applications you sent in each ' + g2 + '. ' + (YT.length && ys < trackedFrom ? 'Naukri shows recruiter activity only for jobs sent from ' + day(trackedFrom) + ' on. ' : '') + 'A ' + g2 + ' with fewer than 5 is left out.';
-    JobCharts.legend('c2-legend', s2); JobCharts.draw('c2', { type: 'line', labels: s2.length ? k2.map(k => short(k, g2)) : [], series: s2, fmt: pct });
+    $('c2-note').textContent = trendText + 'Number of applications, by the ' + g + ' the recruiter acted.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : '');
+    JobCharts.legend('c2-legend', s2); JobCharts.draw('c2', { type: 'line', labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
     // funnel
     $('c3-note').textContent = yearText + 'Naukri Easy Apply applications' + (ys < trackedFrom ? ' sent from ' + day(trackedFrom) + ' on.' : '.');

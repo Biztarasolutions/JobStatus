@@ -34,7 +34,7 @@ Each interview carries the `channel` you applied through, and `applied_on`, `app
 
 On Naukri, an action is often stamped with the time of applying. Its real date is then the `modified` time of the "Applied" status, so send that one in `events`.
 
-The tiles and tables follow the From and To dates. The charts always cover the 12 months that end on the To date. Daily shows the last 30 days of applications instead.
+The tiles and tables follow the From and To dates. The charts always cover the 12 months that end on the To date. Daily shows the last 30 days instead, for applications and recruiter actions.
 
 Interview rounds count as attended unless they were moved or you wrote that you could not join. Interview results are always the latest ones, not those of the picked date. With no next round or offer 30 days after the last round, the page shows the process as not selected at that round. `relevant` is false for jobs outside your profile, such as data engineering. `channel` is `Naukri`, `Naukri Direct` for a company link opened from Naukri, `LinkedIn` for LinkedIn Easy Apply, `Referred` when someone at the company referred you, or `Others` for a career site found any other way. A message `source` of `Naukri` counts as Naukri, `Referral` counts as Referred, anything else counts as Others. A message with kind `Referral` is the referral itself, and `replied_on` is the day you applied. The comment above the function in `supabase/schema.sql` lists every field.
 

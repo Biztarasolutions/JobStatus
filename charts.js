@@ -14,7 +14,7 @@ window.JobCharts = (() => {
     const tops = type === 'bar' ? labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0)) : series.flatMap(s => s.values.filter(v => v != null));
     const top = niceMax(max || Math.max(0, ...tops)), y = v => T + ih - ih * v / top, x = i => L + step * (i + .5);
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': series.map(s => s.name).join(', ') + ' by ' + labels[0] + ' to ' + labels[labels.length - 1] });
-    for (const f of type === 'bar' && top % 2 ? [0, 1] : [0, .5, 1]) { svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(top * f), y2: y(top * f) }), el('text', { x: L - 6, y: y(top * f) + 4, 'text-anchor': 'end' }, fmt(top * f))); }
+    for (const f of top % 2 ? [0, 1] : [0, .5, 1]) { svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: y(top * f), y2: y(top * f) }), el('text', { x: L - 6, y: y(top * f) + 4, 'text-anchor': 'end' }, fmt(top * f))); }
     const every = Math.ceil(labels.length / Math.max(2, Math.floor(iw / 62)));
     labels.forEach((l, i) => { if ((labels.length - 1 - i) % every === 0) svg.append(el('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }, l)); });
     if (selected >= 0) svg.append(el('rect', { x: L + step * selected, y: T, width: step, height: ih, fill: 'var(--sel)' }));
