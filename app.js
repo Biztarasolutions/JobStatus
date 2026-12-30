@@ -48,8 +48,10 @@
   }
 
   // ---- figures as they stood at the end of date d
+  const LI_RESUME_TO = '2025-11-04';   // the last weekly LinkedIn email that listed resume downloads
   const has = (a, e, d) => a.ev[e] && a.ev[e] <= d;
   const viewed = (a, d) => ['viewed', 'resume_viewed', 'contact_viewed', 'shortlisted'].some(e => has(a, e, d));
+  const resume = (a, d) => has(a, 'resume_viewed', d);
   const contacted = (a, d) => has(a, 'contact_viewed', d) || has(a, 'emailed', d) || has(a, 'interviewed', d);
   const LABEL = { Naukri: 'Naukri Easy Apply', 'Naukri Direct': 'Naukri-Company', LinkedIn: 'LinkedIn Easy Apply', Referred: 'Referred', Others: 'Others' };
   const msgChannel = m => m.source === 'Naukri' ? 'Naukri' : m.source === 'Referral' ? 'Referred' : 'Others';
@@ -125,7 +127,7 @@
     const d = S.date, from = S.from, len = span(from, d), apps = picked().filter(a => a.applied_on <= d);
     const now = apps.filter(a => a.applied_on >= from), allDays = span(first, d), appSpan = Math.max(len, span(firstApp, d)), whole = from <= first;
     $('kpi-title').textContent = rangeText();
-    $('kpi-note').textContent = (whole ? '' : 'Compared with your average up to ' + day(d) + '. ') + (['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value) ? 'These applications show only what LinkedIn and companies emailed you.' : 'Percentages cover the Naukri Easy Apply applications sent in these dates, from ' + day(trackedFrom) + ' on.') + (len <= 7 ? ' Recruiters often take days to look, so recent applications start low.' : '') + (whole ? '' : ' Actual is the share of the applications sent in these dates. The number beside it is everything that happened in these dates, including on older applications.' + (!$('channel').value || $('channel').value === 'Naukri' ? from < add(trackedFrom, 30) ? ' That number is too low here, because Naukri no longer shows jobs sent before ' + day(trackedFrom) + '.' : '' : ''));
+    $('kpi-note').textContent = (whole ? '' : 'Compared with your average up to ' + day(d) + '. ') + (['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value) ? 'These applications show only what LinkedIn and companies emailed you.' : 'Viewed covers Naukri and LinkedIn Easy Apply. The other percentages cover Naukri Easy Apply. Naukri details are known from ' + day(trackedFrom) + ' on.') + (len <= 7 ? ' Recruiters often take days to look, so recent applications start low.' : '') + (whole ? '' : ' Actual is the share of the applications sent in these dates. The number beside it is everything that happened in these dates, including on older applications.' + (!$('channel').value || $('channel').value === 'Naukri' ? from < add(trackedFrom, 30) ? ' That number is too low here, because Naukri no longer shows jobs sent before ' + day(trackedFrom) + '.' : '' : ''));
     const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, d)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
     const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
@@ -145,9 +147,12 @@
     const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value), E = direct ? now : T, EA = direct ? apps : TA; // direct applications only show email replies
     const of = f => !T.length && !direct && sent ? 'Not known for jobs sent before ' + day(trackedFrom) : num(count(T)(f)) + ' of ' + num(T.length) + (direct ? ' tracked' : ' applications');
     tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, num(sent - now.filter(a => a.channel !== 'Naukri').length) + ' Naukri Easy Apply, ' + num(now.filter(a => a.channel === 'Naukri Direct').length) + ' Naukri-Company, ' + num(now.filter(a => a.channel === 'LinkedIn').length) + ' LinkedIn Easy Apply, ' + num(now.filter(a => a.channel === 'Referred').length) + ' Referred, ' + num(now.filter(a => a.channel === 'Others').length) + ' Others');
-    const li = $('channel').value === 'LinkedIn', VT = li ? now : T;   // LinkedIn emails you when a company views the application
-    tile('sun', 'Viewed by recruiter', rate(VT, viewed), rate(li ? apps : TA, viewed), true, li ? num(count(now)(viewed)) + ' of ' + num(now.length) + ' applications. From LinkedIn emails' : of(viewed), false, activity(VT, li ? apps : TA, viewed, 'view'));
-    tile('sun', 'Resume viewed', rate(T, (a, x) => has(a, 'resume_viewed', x)), rate(TA, (a, x) => has(a, 'resume_viewed', x)), true, of((a, x) => has(a, 'resume_viewed', x)), false, activity(T, TA, (a, x) => has(a, 'resume_viewed', x), 'resume view'));
+    // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
+    const isLi = a => a.channel === 'LinkedIn', withLi = a => a.tracked || isLi(a), VT = now.filter(withLi), VA = apps.filter(withLi);
+    const RL = now.filter(a => isLi(a) && a.applied_on <= LI_RESUME_TO), RT = [...T, ...RL], RA = apps.filter(a => a.tracked || RL.length && isLi(a) && a.applied_on <= LI_RESUME_TO), li = $('channel').value === 'LinkedIn';
+    const split = (list, f, none) => [['Naukri', list.filter(a => a.tracked)], ['LinkedIn', list.filter(isLi)]].filter(x => x[1].length).map(([l, x]) => num(count(x)(f)) + ' of ' + num(x.length) + ' ' + l).join(', ') || none;
+    tile('sun', 'Viewed by recruiter', rate(VT, viewed), rate(VA, viewed), true, split(VT, viewed, of(viewed)), false, activity(VT, VA, viewed, 'view'));
+    tile('sun', 'Resume viewed', rate(RT, resume), rate(RA, resume), true, split(RT, resume, li ? 'LinkedIn stopped emailing this after ' + day(LI_RESUME_TO) : of(resume)) + (T.length && VT.some(isLi) && !RL.length ? '. LinkedIn stopped emailing this after ' + day(LI_RESUME_TO) : ''), false, activity(RT, VA, resume, 'resume view'));
     tile('green', 'Recruiter contacted', rate(E, contacted), rate(EA, contacted), true, !E.length ? of(contacted) : num(count(E)(contacted)) + ' of ' + num(E.length) + (direct ? ' applications. Emailed you after you applied' : ' applications. Emailed you or opened your contact details'), false, activity(E, EA, contacted, 'contact'));
     tile('green', 'Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)), false, activity(T, TA, (a, x) => has(a, 'shortlisted', x), 'shortlist'));
     tile('pink', 'Recruiters reached out', mNow.length, msgs.length * len / allDays, false, num(mNow.filter(m => m.kind === 'Email').length) + ' emails and messages, ' + num(mNow.filter(m => m.kind === 'Naukri invite').length) + ' Naukri invites, ' + num(mNow.filter(m => m.kind === 'Referral').length) + ' referrals');
@@ -158,7 +163,7 @@
 
     // good news first: the best true facts for these dates
     const wins = [[count(T)((a, x) => has(a, 'shortlisted', x)), n => n === 1 ? 'application shortlisted' : 'applications shortlisted'], [count(E)(contacted), n => (n === 1 ? 'application' : 'applications') + ' where a recruiter emailed you or opened your contact details'],
-      [wNow.length, n => (n === 1 ? 'interview round' : 'interview rounds') + ' attended, with ' + num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies')], [mNow.length, () => 'recruiter messages and invites'], [count(T)(viewed), n => (n === 1 ? 'application' : 'applications') + ' opened by a recruiter'], [sent, () => 'applications sent. That takes persistence']].filter(w => w[0]).slice(0, 4);
+      [wNow.length, n => (n === 1 ? 'interview round' : 'interview rounds') + ' attended, with ' + num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies')], [mNow.length, () => 'recruiter messages and invites'], [count(VT)(viewed), n => (n === 1 ? 'application' : 'applications') + ' opened by a recruiter'], [sent, () => 'applications sent. That takes persistence']].filter(w => w[0]).slice(0, 4);
     $('hero-title').textContent = mNow.length ? 'Recruiters reached out to you ' + (mNow.length === 1 ? 'once' : num(mNow.length) + ' times') + (len === 1 ? ' on this day' : '') : wins.length ? 'Every application is moving you forward' : 'Your progress will show up here';
     $('wins').replaceChildren(...wins.map(([n, l]) => { const e = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = num(n); t.textContent = l(n); e.append(b, t); return e; }));
 
@@ -178,7 +183,7 @@
     // recruiter actions, counted on the date they happened, also on applications sent earlier
     const ch = $('channel').value, firstOn = (a, f) => Object.values(a.ev).sort().find(x => f(a, x)), knownFrom = bucket(trackedFrom, g);
     const by = (l, f) => { const v = zero(); for (const a of l) { const on = firstOn(a, f); if (on && on >= cs && on <= d) v[at.get(bucket(on, g))]++; } return v; }, YL = apps.filter(a => a.channel === 'LinkedIn');
-    const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
+    const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ['LinkedIn: resume downloaded', 'var(--s6)', YL, resume], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
       .map(([name, color, l, f]) => ({ name, color, values: l === TA ? by(l, f).map((v, i) => keys[i] < knownFrom ? null : v) : by(l, f) })).filter(s => s.values.some(Boolean));
     $('c2').closest('.card').hidden = !s2.length;
     $('c2-note').textContent = trendText + 'Number of applications, by the ' + g + ' the recruiter acted.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : '');
