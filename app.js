@@ -116,12 +116,16 @@
     S.page === 'summary' ? summary() : details();
   }
 
+  // explanations show when you point at a heading, so the page stays free of repeated text
+  const hint = (id, text) => { $(id).closest('.card').querySelector('h2').title = text; };
+
   // ---- page 1
   function summary() {
     const d = S.date, from = S.from, len = span(from, d), apps = picked().filter(a => a.applied_on <= d);
     const now = apps.filter(a => a.applied_on >= from), allDays = span(first, d), appSpan = Math.max(len, span(firstApp, d)), whole = from <= first;
     $('kpi-title').textContent = rangeText();
-    $('kpi-note').textContent = '% is the share of the applications sent in these dates. Counts are everything that happened in these dates, also on older applications.' + (whole ? '' : ' ▲▼ compare with your average up to ' + day(d) + '.') + (!$('channel').value || $('channel').value === 'Naukri' ? ' Naukri details start on ' + day(trackedFrom) + (from < add(trackedFrom, 30) && !whole ? ', so older dates look low.' : '.') : ' Only what LinkedIn and companies emailed you is known.') + (len <= 7 ? ' Recruiters often take days to look.' : '');
+    $('since').textContent = 'Naukri insights start on ' + day(trackedFrom) + ($('fit').value && first < trackedFrom ? '. Older Naukri applications are left out here, because their job titles are not known' : '') + '.';
+    $('kpi-note').textContent = '% is the share of the applications sent in these dates. Counts are everything that happened in these dates, also on older applications.' + (whole ? '' : ' ▲▼ compare with your average up to ' + day(d) + '.') + (len <= 7 ? ' Recruiters often take days to look.' : '');
     const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, d)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
     const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
@@ -202,7 +206,7 @@
     for (const a of trend) (a.channel === 'LinkedIn' ? lk : a.channel === 'Referred' ? rf : a.channel === 'Others' ? dr : a.channel === 'Naukri Direct' ? nd : a.sent_by === 'Claude' ? cl : nk)[at.get(bucket(a.applied_on, g))]++;
     for (const x of dailyOn()) if (x.applied_on >= cs && x.applied_on <= d) nk[at.get(bucket(x.applied_on, g))] += x.count;
     const s1 = [{ name: 'Naukri Easy Apply, sent by you', color: 'var(--s1)', values: nk }, { name: 'Naukri Easy Apply, sent by Claude', color: 'var(--s3)', values: cl }, { name: 'Naukri-Company', color: 'var(--s4)', values: nd }, { name: 'LinkedIn Easy Apply', color: 'var(--s5)', values: lk }, { name: 'Referred', color: 'var(--s6)', values: rf }, { name: 'Others', color: 'var(--s2)', values: dr }].filter(s => s.values.some(Boolean));
-    $('c1-note').textContent = trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : '');
+    hint('c1', trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : ''));
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
     // recruiter actions, counted on the date they happened, also on applications sent earlier
@@ -211,21 +215,21 @@
     const s2 = [['Naukri: viewed', 'var(--s1)', TA, viewed], ['Naukri: resume viewed', 'var(--s2)', TA, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', TA, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ['LinkedIn: resume downloaded', 'var(--s6)', YL, resume], ['Referred: viewed', 'var(--s4)', apps.filter(isRef), viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', apps, contacted]] : [])]
       .map(([name, color, l, f]) => ({ name, color, values: l === TA ? by(l, f).map((v, i) => keys[i] < knownFrom ? null : v) : by(l, f) })).filter(s => s.values.some(Boolean));
     $('c2').closest('.card').hidden = !s2.length;
-    $('c2-note').textContent = trendText + 'Number of applications, by the ' + g + ' the recruiter acted. The bars on top show how many jobs you applied to, on their own scale.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : '');
+    hint('c2', trendText + 'Number of applications, by the ' + g + ' the recruiter acted. The bars on top show how many jobs you applied to, on their own scale.' + (TA.length && cs < trackedFrom ? ' Naukri shows this only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
     const sentBars = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) };
     JobCharts.legend('c2-legend', [sentBars, ...s2]); JobCharts.draw('c2', { type: 'line', strip: sentBars, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
 
     // recruiters per month
     const mk = keysFor(ys, d, 'month'), yM = msgs.filter(m => m.received_on >= ys), cnt = f => mk.map(k => yM.filter(m => f(m) && bucket(m.received_on, 'month') === k).length);
-    $('c4-note').textContent = yearText + 'Others are emails and LinkedIn messages that did not come through Naukri or a referral.';
+    hint('c4', yearText + 'Others are emails and LinkedIn messages that did not come through Naukri or a referral.');
     const s4 = [{ name: 'Naukri invites', color: 'var(--s1)', values: cnt(m => m.kind === 'Naukri invite') }, { name: 'Naukri emails', color: 'var(--s4)', values: cnt(m => m.kind === 'Email' && m.source === 'Naukri') }, { name: 'Referrals', color: 'var(--s6)', values: cnt(m => msgChannel(m) === 'Referred') }, { name: 'Others', color: 'var(--s2)', values: cnt(m => msgChannel(m) === 'Others') }].filter(s => s.values.some(Boolean));
     JobCharts.legend('c4-legend', s4); JobCharts.draw('c4', { type: 'bar', labels: s4.length ? mk.map(k => short(k, 'month')) : [], series: s4, fmt: num });
 
     // interviews
     const im = v => mk.map(k => went.filter(r => v(r) && bucket(r.held_on, 'month') === k).length);
     const s6 = [['First round', 'var(--s1)', r => r.round_no === 1], ['Second round', 'var(--s2)', r => r.round_no === 2], ['Third round', 'var(--s3)', r => r.round_no >= 3], ['Intro or screening call', 'var(--s4)', r => !r.round_no]].map(([name, color, v]) => ({ name, color, values: im(v) })).filter(s => s.values.some(Boolean));
-    $('c6-note').textContent = yearText + 'From the invites in your Gmail. A round counts as attended unless it was moved or you wrote that you could not join.';
+    hint('c6', yearText + 'From the invites in your Gmail. A round counts as attended unless it was moved or you wrote that you could not join.');
     JobCharts.legend('c6-legend', s6); JobCharts.draw('c6', { type: 'bar', labels: s6.length ? mk.map(k => short(k, 'month')) : [], series: s6, fmt: num });
 
     // comparison
@@ -234,7 +238,7 @@
     // two separate splits of the same Naukri applications; each adds up to all of them
     const split = l => l.filter(x => x[1].length).map(([l, x]) => rowOf(l, x, x.length, 0));
     const found = split([['A recruiter invited you', T.filter(a => a.invited)], ['You found the job', T.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', T.filter(a => !a.invited && a.sent_by === 'Claude')]]), fitting = split([['Relevant', T.filter(a => a.relevant)], ['Not relevant', T.filter(a => !a.relevant)]]);
-    $('c5-note').textContent = 'Applications sent in these dates. Interviews are the rounds that took place in these dates, also for older applications.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (found.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : '');
+    hint('c5', 'Applications sent in these dates. Interviews are the rounds that took place in these dates, also for older applications.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (found.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : ''));
     const share = (r, f, ok) => ok && r.list.length ? pct(rate(r.list, f)) : '—', cells5 = r => [[r.l, 'w'], [num(r.n), 'n'], [share(r, viewed, !r.sub || ['Naukri', 'LinkedIn', 'Referred'].includes(r.sub)), 'n'], [share(r, contacted, true), 'n'], [share(r, (a, x) => has(a, 'shortlisted', x), !r.sub || r.sub === 'Naukri'), 'n'], [num(r.got), 'n']], cells4 = r => cells5(r).slice(0, 5);
     table('c5', chan, cells5, 'No applications in these dates.');
     for (const [id, rows] of [['c5b', found], ['c5c', fitting]]) { $(id).closest('.scroll').hidden = rows.length < 2; table(id, rows, cells4, ''); }
