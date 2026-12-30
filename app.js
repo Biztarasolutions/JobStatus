@@ -224,17 +224,17 @@
     hint('c8', trendText + 'Number of ' + unit + ' by the ' + g + ' they happened, also for applications sent earlier.' + (what !== 'rounds' && what !== 'reached' && TA.length && cs < trackedFrom ? ' Naukri is known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
     JobCharts.legend('c8-legend', [sentBack, ...s8]); JobCharts.draw('c8', { type: 'bar', back: sentBack, labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num });
 
-    // recruiters per month
-    const mk = keysFor(ys, d, 'month'), yM = msgs.filter(m => m.received_on >= ys), cnt = f => mk.map(k => yM.filter(m => f(m) && bucket(m.received_on, 'month') === k).length);
-    hint('c4', yearText + 'Others are emails and LinkedIn messages that did not come through Naukri or a referral.');
+    // recruiters who reached out, per day, week or month
+    const tally = on => { const v = zero(); for (const x of on) if (x >= cs && x <= d) v[at.get(bucket(x, g))]++; return v; }, cnt = f => tally(msgs.filter(f).map(m => m.received_on));
+    hint('c4', trendText + 'Others are emails and LinkedIn messages that did not come through Naukri or a referral.');
     const s4 = [{ name: 'Naukri invites', color: 'var(--s1)', values: cnt(m => m.kind === 'Naukri invite') }, { name: 'Naukri emails', color: 'var(--s4)', values: cnt(m => m.kind === 'Email' && m.source === 'Naukri') }, { name: 'Referrals', color: 'var(--s6)', values: cnt(m => msgChannel(m) === 'Referred') }, { name: 'Others', color: 'var(--s2)', values: cnt(m => msgChannel(m) === 'Others') }].filter(s => s.values.some(Boolean));
-    JobCharts.legend('c4-legend', s4); JobCharts.draw('c4', { type: 'bar', labels: s4.length ? mk.map(k => short(k, 'month')) : [], series: s4, fmt: num });
+    JobCharts.legend('c4-legend', s4); JobCharts.draw('c4', { type: 'bar', labels: s4.length ? keys.map(k => short(k, g)) : [], series: s4, fmt: num });
 
     // interviews
-    const im = v => mk.map(k => went.filter(r => v(r) && bucket(r.held_on, 'month') === k).length);
+    const im = v => tally(went.filter(v).map(r => r.held_on));
     const s6 = [['First round', 'var(--s1)', r => r.round_no === 1], ['Second round', 'var(--s2)', r => r.round_no === 2], ['Third round', 'var(--s3)', r => r.round_no >= 3], ['Intro or screening call', 'var(--s4)', r => !r.round_no]].map(([name, color, v]) => ({ name, color, values: im(v) })).filter(s => s.values.some(Boolean));
-    hint('c6', yearText + 'From the invites in your Gmail. A round counts as attended unless it was moved or you wrote that you could not join.');
-    JobCharts.legend('c6-legend', s6); JobCharts.draw('c6', { type: 'bar', labels: s6.length ? mk.map(k => short(k, 'month')) : [], series: s6, fmt: num });
+    hint('c6', trendText + 'From the invites in your Gmail. A round counts as attended unless it was moved or you wrote that you could not join.');
+    JobCharts.legend('c6-legend', s6); JobCharts.draw('c6', { type: 'bar', labels: s6.length ? keys.map(k => short(k, g)) : [], series: s6, fmt: num });
 
     // comparison
     // an interview belongs to the date you applied, or to its first invite when that date is not known; one application counts once
