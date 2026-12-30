@@ -123,9 +123,7 @@
   function summary() {
     const d = S.date, from = S.from, len = span(from, d), apps = picked().filter(a => a.applied_on <= d);
     const now = apps.filter(a => a.applied_on >= from), allDays = span(first, d), appSpan = Math.max(len, span(firstApp, d)), whole = from <= first;
-    $('kpi-title').textContent = rangeText();
     $('since').textContent = 'Naukri insights start on ' + day(trackedFrom) + ($('fit').value && first < trackedFrom ? '. Older Naukri applications are left out here, because their job titles are not known' : '') + '.';
-    $('kpi-note').textContent = '% is the share of the applications sent in these dates. Counts are everything that happened in these dates, also on older applications.' + (whole ? '' : ' ▲▼ compare with your average up to ' + day(d) + '.') + (len <= 7 ? ' Recruiters often take days to look.' : '');
     const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, d)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
     const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
