@@ -149,17 +149,24 @@
     const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value), E = direct ? now : T, EA = direct ? apps : TA; // direct applications only show email replies
     const of = f => !T.length && !direct && sent ? 'Not known for jobs sent before ' + day(trackedFrom) : num(count(T)(f)) + ' of ' + num(T.length) + (direct ? ' tracked' : ' applications');
     tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, '');
-    {   // short: total and growth on the left, the share of each channel against its average share on the right
-      const c = box.lastElementChild, left = document.createElement('div'), right = document.createElement('div'), wrap = document.createElement('div'), growth = c.querySelector('.cmp'), add2 = (t, cls, tip) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; if (tip) e.title = tip; right.append(e); };
-      c.lastElementChild.remove(); if (growth) { const a = growth.querySelector('span'); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; const g = Math.round(100 * (sent * appSpan / (sentAll * len) - 1)); if (a) { a.className = g > 0 ? 'up' : g < 0 ? 'down' : ''; a.textContent = g ? (g > 0 ? '▲ ' : '▼ ') + num(Math.abs(g)) + '%' : 'Same as average'; } growth.replaceChildren(a || ''); }
-      left.append(...[...c.children].slice(1)); wrap.className = 'mix'; right.className = 'shares' + (whole ? ' plain' : '');
-      const n = (l, c, a) => l.filter(x => x.channel === c).length + (c === 'Naukri' ? sumDaily(a, d) : 0);
-      const parts = Object.entries({ Naukri: 'Naukri', 'Naukri Direct': 'N-Comp', LinkedIn: 'LinkedIn', Referred: 'Ref', Others: 'Others' }).map(([c, short]) => ({ c, short, now: n(now, c, from), all: n(apps, c, first) })).filter(p => p.all);
+    {   // total and growth on one line, then a slim bar with the share of each channel and its change against the average share
+      const c = box.lastElementChild, top = document.createElement('div'), growth = c.querySelector('.cmp'), el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
+      const mark = (x, text) => el('span', x > 0 ? 'up' : x < 0 ? 'down' : '', x ? (x > 0 ? '▲ ' : '▼ ') + text : '');
+      c.classList.add('sent'); c.lastElementChild.remove(); top.className = 'top'; top.append(c.querySelector('b'));
+      if (growth) { const g = Math.round(100 * (sent * appSpan / (sentAll * len) - 1)); growth.title = 'Average ' + one(sentAll * len / appSpan) + per; growth.replaceChildren(mark(g, num(Math.abs(g)) + '%')); top.append(growth); }
+      c.append(top);
+      const n = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0);
+      const parts = [['Naukri', 'Naukri', 1], ['LinkedIn', 'LinkedIn', 5], ['Naukri Direct', 'N-Comp', 4], ['Referred', 'Ref', 6], ['Others', 'Others', 2]].map(([ch, short, k]) => ({ ch, short, color: 'var(--s' + k + ')', now: n(now, ch, from), all: n(apps, ch, first) })).filter(p => p.all);
       if (sent && parts.length > 1) {
-        add2('', '', ''); add2('Share', 'h'); if (!whole) add2('');
-        for (const p of parts) { const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = a - b, tip = LABEL[p.c] + ': ' + num(p.now) + ' of ' + num(sent) + (whole ? '' : '. Average share ' + pct(b)); add2(p.short, 'l', tip); add2(pct(a), 'v', tip); if (!whole) add2(Math.abs(x) < .05 ? 'same' : (x > 0 ? '▲ ' : '▼ ') + one(Math.abs(x)) + ' pts', 'd', tip); }
+        const bar = el('div', 'split'), rows = el('div', 'shares' + (whole ? ' plain' : ''));
+        for (const p of parts) {
+          const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = Math.round(10 * (a - b)) / 10, r = el('div', 'row' + (p.now ? '' : ' off')), dot = el('i', '');
+          r.title = LABEL[p.ch] + ': ' + num(p.now) + ' of ' + num(sent) + (whole ? '' : '. Average share ' + pct(b));
+          dot.style.background = p.color; r.append(dot, el('span', 'l', p.short), el('span', 'v', pct(a)), whole ? '' : mark(x, one(Math.abs(x)) + ' pts')); rows.append(r);
+          if (p.now) { const seg = el('i', ''); seg.style.cssText = 'flex:' + p.now + ' 1 0;background:' + p.color; seg.title = r.title; bar.append(seg); }
+        }
+        c.append(bar, rows);
       }
-      wrap.append(left, right); c.append(wrap);
     }
     // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
     const isLi = a => a.channel === 'LinkedIn', isRef = a => a.channel === 'Referred', withLi = a => a.tracked || isLi(a) || isRef(a), VT = now.filter(withLi), VA = apps.filter(withLi);
