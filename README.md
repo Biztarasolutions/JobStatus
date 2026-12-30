@@ -28,7 +28,7 @@ select private.sync_job_status('{
 }');
 ```
 
-Other keys are `events` (viewed, contacted and so on), `messages` (recruiters who wrote to you) and `daily`. `channel` is `Naukri`, `Naukri Direct` for a company link opened from Naukri, or `Direct` for a career site found any other way. The comment above the function in `supabase/schema.sql` lists every field.
+Other keys are `events` (viewed, contacted and so on), `messages` (recruiters who wrote to you) and `daily`. `relevant` is false for jobs outside your profile, such as data engineering. `channel` is `Naukri`, `Naukri Direct` for a company link opened from Naukri, or `Direct` for a career site found any other way. The comment above the function in `supabase/schema.sql` lists every field.
 
 For a large load, import a CSV with the columns `id` and `payload` into `private.sync_inbox`, then run `select private.sync_job_status(payload::jsonb) from private.sync_inbox order by id;` and empty the table.
 

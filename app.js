@@ -44,8 +44,9 @@
   const has = (a, e, d) => a.ev[e] && a.ev[e] <= d;
   const viewed = (a, d) => ['viewed', 'resume_viewed', 'contact_viewed', 'shortlisted'].some(e => has(a, e, d));
   const contacted = (a, d) => has(a, 'contact_viewed', d) || has(a, 'emailed', d);
-  const picked = () => data.apps.filter(a => (!$('channel').value || a.channel === $('channel').value) && (!$('by').value || a.sent_by === $('by').value));
-  const dailyOn = () => ['', 'Naukri'].includes($('channel').value) && $('by').value !== 'Claude' ? data.daily : [];
+  const fits = x => !$('fit').value || x.relevant === ($('fit').value === 'yes');
+  const picked = () => data.apps.filter(a => fits(a) && (!$('channel').value || a.channel === $('channel').value) && (!$('by').value || a.sent_by === $('by').value));
+  const dailyOn = () => ['', 'Naukri'].includes($('channel').value) && $('by').value !== 'Claude' && !$('fit').value ? data.daily : [];
   const inside = (x, a, b) => x >= a && x <= b;
   const sumDaily = (a, b) => dailyOn().reduce((t, r) => t + (inside(r.applied_on, a, b) ? r.count : 0), 0);
   function statusOf(a, d) {
@@ -56,8 +57,8 @@
     return [a.tracked ? 'No activity yet' : 'Sent, not tracked', null];
   }
   function msgStatus(m, d) {
-    if (m.kind !== 'Email') return m.replied_on && m.replied_on <= d ? 'Applied' : 'No application found';
-    return m.replied_on && m.replied_on <= d ? 'Replied' : 'Not replied';      // only a reply sent from Gmail counts
+    if (m.kind !== 'Email') return m.replied_on && m.replied_on <= d ? 'Applied' : m.relevant ? 'Not applied' : 'Not relevant';
+    return m.replied_on && m.replied_on <= d ? 'Replied' : m.relevant ? 'Not replied' : 'Not relevant';      // only a reply sent from Gmail counts
   }
 
   function table(id, rows, cells, empty) {
@@ -66,6 +67,7 @@
     for (const r of rows) { const tr = body.insertRow(); for (const [v, cls] of cells(r, tr)) { const c = tr.insertCell(); if (cls) c.className = cls; v instanceof Node ? c.append(v) : c.textContent = v || v === 0 ? v : '—'; } }
   }
   const tag = (t, c) => { const s = document.createElement('span'); s.className = 'tag ' + c; s.textContent = t; return s; };
+  const roleCell = a => { if (a.relevant) return a.role; const e = document.createElement('div'), s = document.createElement('small'); s.textContent = 'Not relevant'; e.append(a.role, document.createElement('br'), s); return e; };
   const button = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; return b; };
 
   function render() {
@@ -85,11 +87,11 @@
     $('kpi-note').textContent = (whole ? '' : 'Compared with your average up to this date. ') + (['Direct', 'Naukri Direct'].includes($('channel').value) ? 'Applications on company sites show only what companies emailed you.' : 'Percentages cover the Naukri applications sent in this period, from ' + day(trackedFrom) + ' on.') + (!whole && S.period <= 7 ? ' Recruiters often take days to look, so recent applications start low.' : '');
     const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, d)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
-    const msgs = data.messages.filter(m => m.received_on <= d), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email'), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
+    const msgs = data.messages.filter(m => m.received_on <= d && fits(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, d) === 'Replied';
     const rr = l => l.length ? 100 * l.filter(done).length / l.length : null, per = S.period === 1 ? ' a day' : ' per ' + len + ' days', box = $('tiles'); box.replaceChildren();
     const count = l => f => l.filter(a => f(a, d)).length;
-    const tile = (name, value, avg, isPct, sub, lowerIsBetter) => {
-      const c = document.createElement('div'); c.className = 'card'; const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('small'); p.textContent = name; b.textContent = isPct ? pct(value) : num(value); c.append(p, b);
+    const tile = (color, name, value, avg, isPct, sub, lowerIsBetter) => {
+      const c = document.createElement('div'); c.className = 'card t-' + color; const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('small'); p.textContent = name; b.textContent = isPct ? pct(value) : num(value); c.append(p, b);
       if (!whole && avg != null) { const m = document.createElement('div'); m.className = 'cmp'; const diff = value == null ? null : value - avg;
         if (diff != null) { const e = document.createElement('span'), flat = Math.abs(diff) < .05; e.className = flat ? '' : (diff > 0) !== !!lowerIsBetter ? 'up' : 'down'; e.textContent = flat ? 'Same as ' : (diff > 0 ? '▲ ' : '▼ ') + one(Math.abs(diff)) + (isPct ? ' pts ' : ' '); m.append(e); }
         m.append('Average ' + (isPct ? pct(avg) : one(avg) + per)); c.append(m); }
@@ -97,14 +99,20 @@
     };
     const direct = ['Direct', 'Naukri Direct'].includes($('channel').value), E = direct ? now : T, EA = direct ? apps : TA; // direct applications only show email replies
     const of = f => num(count(T)(f)) + ' of ' + num(T.length) + (direct ? ' tracked' : ' applications');
-    tile('Applications sent', sent, sentAll * len / appSpan, false, num(sent - now.filter(a => a.channel !== 'Naukri').length) + ' Naukri, ' + num(now.filter(a => a.channel === 'Naukri Direct').length) + ' Naukri Direct, ' + num(now.filter(a => a.channel === 'Direct').length) + ' Direct');
-    tile('Viewed by recruiter', rate(T, viewed), rate(TA, viewed), true, of(viewed));
-    tile('Resume viewed', rate(T, (a, x) => has(a, 'resume_viewed', x)), rate(TA, (a, x) => has(a, 'resume_viewed', x)), true, of((a, x) => has(a, 'resume_viewed', x)));
-    tile('Recruiter contacted', rate(E, contacted), rate(EA, contacted), true, num(count(E)(contacted)) + ' of ' + num(E.length) + (direct ? ' applications. Replied to your email' : ' applications. Emailed you or opened your contact details'));
-    tile('Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)));
-    tile('Not selected', rate(E, (a, x) => has(a, 'rejected', x)), rate(EA, (a, x) => has(a, 'rejected', x)), true, num(count(E)((a, x) => has(a, 'rejected', x))) + ' of ' + num(E.length) + ' applications', true);
-    tile('Recruiters reached out', mNow.length, msgs.length * len / span, false, num(mNow.filter(m => m.kind === 'Email').length) + ' emails, ' + num(mNow.filter(m => m.kind !== 'Email').length) + ' Naukri invites');
-    tile('You replied', rr(needNow), rr(need), true, num(needNow.filter(done).length) + ' of ' + num(needNow.length) + ' recruiter emails, from Gmail');
+    tile('blue', 'Applications sent', sent, sentAll * len / appSpan, false, num(sent - now.filter(a => a.channel !== 'Naukri').length) + ' Naukri, ' + num(now.filter(a => a.channel === 'Naukri Direct').length) + ' Naukri Direct, ' + num(now.filter(a => a.channel === 'Direct').length) + ' Direct');
+    tile('sun', 'Viewed by recruiter', rate(T, viewed), rate(TA, viewed), true, of(viewed));
+    tile('sun', 'Resume viewed', rate(T, (a, x) => has(a, 'resume_viewed', x)), rate(TA, (a, x) => has(a, 'resume_viewed', x)), true, of((a, x) => has(a, 'resume_viewed', x)));
+    tile('green', 'Recruiter contacted', rate(E, contacted), rate(EA, contacted), true, num(count(E)(contacted)) + ' of ' + num(E.length) + (direct ? ' applications. Replied to your email' : ' applications. Emailed you or opened your contact details'));
+    tile('green', 'Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)));
+    tile('pink', 'Recruiters reached out', mNow.length, msgs.length * len / span, false, num(mNow.filter(m => m.kind === 'Email').length) + ' emails, ' + num(mNow.filter(m => m.kind !== 'Email').length) + ' Naukri invites');
+    tile('pink', 'You replied', rr(needNow), rr(need), true, num(needNow.filter(done).length) + ' of ' + num(needNow.length) + ($('fit').value ? '' : ' relevant') + ' recruiter emails, from Gmail');
+    tile('blue', 'Not selected', rate(E, (a, x) => has(a, 'rejected', x)), rate(EA, (a, x) => has(a, 'rejected', x)), true, num(count(E)((a, x) => has(a, 'rejected', x))) + ' of ' + num(E.length) + ' applications', true);
+
+    // good news first: the best true facts for everything up to this date
+    const wins = [[count(TA)((a, x) => has(a, 'shortlisted', x)), n => n === 1 ? 'application shortlisted' : 'applications shortlisted'], [count(EA)(contacted), () => 'applications where a recruiter emailed you or opened your contact details'],
+      [msgs.filter(m => m.kind === 'Email' && m.topic === 'Interview or test').length, () => 'interview and test emails received'], [msgs.length, () => 'recruiter messages and invites in total'], [count(TA)(viewed), () => 'applications opened by a recruiter'], [sentAll, () => 'applications sent. That takes persistence']].filter(w => w[0]).slice(0, 4);
+    $('hero-title').textContent = mNow.length && !whole ? 'Recruiters reached out to you ' + (mNow.length === 1 ? 'once ' : num(mNow.length) + ' times ') + (S.period === 1 ? 'on this day' : 'in these ' + len + ' days') : wins.length ? 'Every application is moving you forward' : 'Your progress will show up here';
+    $('wins').replaceChildren(...wins.map(([n, l]) => { const e = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = num(n); t.textContent = l(n); e.append(b, t); return e; }));
 
     // applications over time
     const g = S.grain, start = g === 'month' ? firstApp : [add(d, -7 * 25), first].sort()[1], keys = []; for (let k = bucket(start, g); k <= d; k = g === 'month' ? bucket(add(k, 32), g) : add(k, 7)) keys.push(k);
@@ -112,7 +120,7 @@
     for (const a of apps) { const i = at.get(bucket(a.applied_on, g)); if (i != null) (a.channel === 'Direct' ? dr : a.channel === 'Naukri Direct' ? nd : a.sent_by === 'Claude' ? cl : nk)[i]++; }
     for (const r of dailyOn()) if (r.applied_on <= d) { const i = at.get(bucket(r.applied_on, g)); if (i != null) nk[i] += r.count; }
     const s1 = [{ name: 'Naukri, sent by you', color: 'var(--s1)', values: nk }, { name: 'Naukri, sent by Claude', color: 'var(--s3)', values: cl }, { name: 'Naukri Direct', color: 'var(--s4)', values: nd }, { name: 'Direct', color: 'var(--s2)', values: dr }].filter(s => s.values.some(Boolean));
-    $('c1-note').textContent = 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.' + (g === 'week' ? ' Showing the last 26 weeks.' : '');
+    $('c1-note').textContent = ($('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Showing the last 26 weeks.' : '');
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: keys.map(k => short(k, g)), series: s1, fmt: num, selected: at.get(bucket(d, g)) ?? -1 });
 
     // response rate by week sent
@@ -137,7 +145,7 @@
     JobCharts.legend('c4-legend', s4); JobCharts.draw('c4', { type: 'bar', labels: mk.map(k => short(k, 'month')), series: s4, fmt: num, selected: mk.length - 1 });
 
     // comparison
-    const rows = [['A recruiter invited you', TA.filter(a => a.invited)], ['You found the job', TA.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', TA.filter(a => !a.invited && a.sent_by === 'Claude')]].filter(r => r[1].length);
+    const rows = [['A recruiter invited you', TA.filter(a => a.invited)], ['You found the job', TA.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', TA.filter(a => !a.invited && a.sent_by === 'Claude')], ['Relevant jobs', TA.filter(a => a.relevant)], ['Not relevant jobs', TA.filter(a => !a.relevant)]].filter(r => r[1].length);
     $('c5-note').textContent = 'Up to ' + day(d) + '. Claude\'s applications started on 29 Dec 2026, so give them time before comparing.';
     table('c5', rows, ([l, r]) => [[l, 'w'], [num(r.length), 'n'], [pct(rate(r, viewed)), 'n'], [pct(rate(r, contacted)), 'n'], [pct(rate(r, (a, x) => has(a, 'shortlisted', x))), 'n']], 'No tracked applications by this date.');
   }
@@ -149,9 +157,9 @@
     table('todo', data.todo.filter(t => t.opened_on <= d && (!t.closed_on || t.closed_on > d)), t => [[t.kind, 'd'], [t.item, 'w'], [t.detail, 'w'], [day(t.opened_on), 'd']], 'Nothing was open on this date.');
 
     const open = s => s === 'Not replied', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
-    const base = data.messages.filter(m => m.received_on <= d).map(m => ({ ...m, st: msgStatus(m, d) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
-    const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied') === ['Replied', 'Applied'].includes(m.st)) && (!q || [m.sender, m.company, m.subject].join(' ').toLowerCase().includes(q)));
-    $('msg-note').textContent = num(openNow.length) + ' emails without your reply, ' + num(openNow.filter(m => m.received_on > add(d, -30)).length) + ' of them from the last 30 days. Only a reply sent from Gmail counts as replied.';
+    const base = data.messages.filter(m => m.received_on <= d && fits(m)).map(m => ({ ...m, st: msgStatus(m, d) })).reverse(), openNow = base.filter(m => m.kind === 'Email' && open(m.st));
+    const ms = base.filter(m => (!kind || m.kind === kind) && (!want || (want === 'Replied' ? ['Replied', 'Applied'] : want === 'Not relevant' ? ['Not relevant'] : ['Not replied', 'Not applied']).includes(m.st)) && (!q || [m.sender, m.company, m.subject].join(' ').toLowerCase().includes(q)));
+    $('msg-note').textContent = num(openNow.length) + ' relevant emails without your reply, ' + num(openNow.filter(m => m.received_on > add(d, -30)).length) + ' of them from the last 30 days. Only a reply sent from Gmail counts as replied.';
     table('msgs', cut('msgs-more', ms, 'msgs', 100), m => {
       const from = document.createElement('div'), s = document.createElement('small'); from.append(m.sender || '—'); if (m.company && m.company !== m.sender) { s.textContent = m.company; from.append(document.createElement('br'), s); }
       const a = document.createElement('a'); a.textContent = 'Open'; a.target = '_blank'; a.rel = 'noopener'; a.href = 'https://mail.google.com/mail/#all/' + encodeURIComponent(m.id);
@@ -166,11 +174,11 @@
       .filter(a => (!as || a.st === as) && (!aq || [a.company, a.role, a.location].join(' ').toLowerCase().includes(aq))).reverse();
     const hiddenDaily = sumDaily(first, d);
     $('apps-note').textContent = num(list.length) + ' match.' + (hiddenDaily ? ' Naukri no longer lists the ' + num(Math.min(hiddenDaily, sumDaily(first, d))) + ' jobs you applied to before ' + day(trackedFrom) + ', so only their daily counts are kept.' : '') + ' Naukri Direct and Direct applications show a status only when the company emails you.';
-    table('apps', cut('apps-more', list, 'apps', 200), a => [[a.company, 'w'], [a.role, 'w'], [a.location, 'w'], [day(a.applied_on), 'd'], [a.channel === 'Naukri' ? (a.invited ? 'Naukri invite' : 'Naukri') : a.channel === 'Direct' ? 'Direct: ' + a.source.toLowerCase() : a.channel, 'w'], [a.sent_by], [tag(a.st, ['Shortlisted', 'Contacted', 'Resume viewed', 'Viewed'].includes(a.st) ? 'good' : a.st === 'Not selected' ? 'bad' : 'none')], [a.since ? day(a.since) : '—', 'd'], [num(a.applicants), 'n'], [num(a.opened), 'n']], 'No applications match.');
+    table('apps', cut('apps-more', list, 'apps', 200), a => [[a.company, 'w'], [roleCell(a), 'w'], [a.location, 'w'], [day(a.applied_on), 'd'], [a.channel === 'Naukri' ? (a.invited ? 'Naukri invite' : 'Naukri') : a.channel === 'Direct' ? 'Direct: ' + a.source.toLowerCase() : a.channel, 'w'], [a.sent_by], [tag(a.st, ['Shortlisted', 'Contacted', 'Resume viewed', 'Viewed'].includes(a.st) ? 'good' : a.st === 'Not selected' ? 'bad' : 'none')], [a.since ? day(a.since) : '—', 'd'], [num(a.applicants), 'n'], [num(a.opened), 'n']], 'No applications match.');
 
     const D = new Map(), at = x => D.get(x) || D.set(x, { n: 0, nd: 0, x: 0, v: 0, c: 0, r: 0, m: 0 }).get(x), put = (x, k, n = 1) => { if (x && x <= d) at(x)[k] += n; };
     for (const a of picked()) { put(a.applied_on, { Direct: 'x', 'Naukri Direct': 'nd' }[a.channel] || 'n'); put(a.ev.viewed, 'v'); put([a.ev.contact_viewed, a.ev.emailed].filter(Boolean).sort()[0], 'c'); put(a.ev.rejected, 'r'); }
-    for (const r of dailyOn()) put(r.applied_on, 'n', r.count); for (const m of data.messages) put(m.received_on, 'm');
+    for (const r of dailyOn()) put(r.applied_on, 'n', r.count); for (const m of data.messages) if (fits(m)) put(m.received_on, 'm');
     table('days', cut('days-more', [...D.keys()].sort().reverse(), 'days', 60), (x, tr) => { if (x === d) tr.className = 'sel'; const r = D.get(x); return [[button(day(x), () => go(x)), 'd'], [num(r.n), 'n'], [num(r.nd), 'n'], [num(r.x), 'n'], [num(r.v), 'n'], [num(r.c), 'n'], [num(r.r), 'n'], [num(r.m), 'n']]; }, 'No activity by this date.');
   }
 
@@ -179,7 +187,7 @@
   $('tab-summary').onclick = () => { S.page = 'summary'; render(); }; $('tab-details').onclick = () => { S.page = 'details'; render(); };
   $('prev').onclick = () => go(add(S.date, -1)); $('next').onclick = () => go(add(S.date, 1)); $('latest').onclick = () => go(last);
   $('date').onchange = e => e.target.value ? go(e.target.value) : ($('date').value = S.date);
-  $('channel').onchange = $('by').onchange = render;
+  $('channel').onchange = $('by').onchange = $('fit').onchange = render;
   $('period').onclick = e => { if (e.target.dataset.p) { S.period = +e.target.dataset.p; render(); } }; $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
   for (const id of ['msg-status', 'msg-kind', 'scope', 'app-status']) $(id).onchange = () => { S.msgs = 50; S.apps = 100; details(); };
   for (const id of ['msg-search', 'search']) $(id).oninput = () => details();

@@ -10,7 +10,7 @@
 <body>
 <main id="login" hidden>
   <form id="login-form" class="card">
-    <h1>Job status</h1>
+    <div><h1>Welcome back</h1><p class="muted">Sign in to see how your job search is moving.</p></div>
     <label>Email<input id="email" type="email" autocomplete="username" required></label>
     <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
     <button type="submit">Sign in</button>
@@ -26,12 +26,14 @@
   </header>
   <div class="bar" id="bar" hidden>
     <div class="group"><button id="prev" type="button" aria-label="Previous day">‹</button><input id="date" type="date" aria-label="Date to show"><button id="next" type="button" aria-label="Next day">›</button><button id="latest" type="button">Latest</button></div>
+    <label>Job type<select id="fit"><option value="">All jobs</option><option value="yes">Relevant</option><option value="no">Not relevant</option></select></label>
     <label>Applied through<select id="channel"><option value="">All</option><option>Naukri</option><option>Naukri Direct</option><option>Direct</option></select></label>
     <label>Sent by<select id="by"><option value="">You and Claude</option><option value="You">You</option><option value="Claude">Claude</option></select></label>
   </div>
   <p id="message" role="status"></p>
 
   <div id="summary" class="page" hidden>
+    <section class="hero"><h2 id="hero-title"></h2><div class="wins" id="wins"></div></section>
     <div class="head"><div><h2 id="kpi-title"></h2><p class="muted" id="kpi-note"></p></div>
       <div class="group" id="period" role="group" aria-label="Period"><button type="button" data-p="1">This day</button><button type="button" data-p="7">7 days</button><button type="button" data-p="30">30 days</button><button type="button" data-p="0">All</button></div></div>
     <section class="tiles" id="tiles"></section>
@@ -47,7 +49,7 @@
   <div id="details" class="page" hidden>
     <section class="card"><h2>What needs you</h2><div class="scroll"><table><thead><tr><th>Type</th><th>Job</th><th>What to do</th><th>Open since</th></tr></thead><tbody id="todo"></tbody></table></div></section>
     <section class="card" id="msg-card"><div class="head"><div><h2>Recruiters who contacted you</h2><p class="muted" id="msg-note"></p></div>
-      <div class="bar"><select id="msg-status" aria-label="Reply status"><option value="Not replied">Not replied or applied</option><option value="Replied">Replied or applied</option><option value="">All</option></select><select id="msg-kind" aria-label="Kind"><option value="Email">Direct emails</option><option value="Naukri invite">Naukri invites</option><option value="">Emails and invites</option></select><input id="msg-search" type="search" placeholder="Name, company or job" aria-label="Search recruiters"></div></div>
+      <div class="bar"><select id="msg-status" aria-label="Reply status"><option value="Not replied">Not replied or applied</option><option value="Replied">Replied or applied</option><option>Not relevant</option><option value="">All</option></select><select id="msg-kind" aria-label="Kind"><option value="Email">Direct emails</option><option value="Naukri invite">Naukri invites</option><option value="">Emails and invites</option></select><input id="msg-search" type="search" placeholder="Name, company or job" aria-label="Search recruiters"></div></div>
       <div class="scroll"><table><thead><tr><th>Received</th><th>From</th><th>About</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div><button type="button" class="more" id="msgs-more" hidden>Show more</button></section>
     <section class="card"><div class="head"><div><h2>All applications</h2><p class="muted" id="apps-note"></p></div>
       <div class="bar"><select id="scope" aria-label="Dates"><option value="all">Up to this date</option><option value="day">Sent on this date</option></select><select id="app-status" aria-label="Status"><option value="">Any status</option><option>Shortlisted</option><option>Contacted</option><option>Resume viewed</option><option>Viewed</option><option>Not selected</option><option>No activity yet</option><option>Sent, not tracked</option></select><input id="search" type="search" placeholder="Company, role or place" aria-label="Search applications"></div></div>
