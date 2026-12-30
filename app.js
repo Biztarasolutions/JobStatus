@@ -176,8 +176,8 @@
     {
       const n = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0), avg = sentAll * len / appSpan, g = Math.round(100 * (sent / avg - 1));
       compact({ color: 'blue', name: 'Applications sent', icon: 'send', big: num(sent), pill: whole ? null : mark(g, Math.abs(g) + '%'), tip: 'Average ' + one(avg) + per, line: spark([...apps.map(a => [a.applied_on, 1]), ...dailyOn().map(x => [x.applied_on, x.count])], 'Sent'),
-        rows: sent ? CH.map(p => ({ ...p, n: n(now, p.ch, from), all: n(apps, p.ch, first) })).filter(p => p.all).map(p => { const a = 100 * p.n / sent, b = 100 * p.all / sentAll;
-          return { ...p, tip: LABEL[p.ch] + ': ' + num(p.n) + ' of ' + num(sent) + ', ' + pct(a) + (whole ? '' : '. Average share ' + pct(b)), cells: [el('span', 'v', whole0(a)), whole ? '' : pts(Math.round(a - b))] }; }) : [] });
+        rows: sent ? CH.map(p => ({ ...p, n: n(now, p.ch, from), all: n(apps, p.ch, first) })).filter(p => p.all).map(p => { const b = p.all * len / appSpan, x = !p.n && b < .5 ? 0 : Math.round(100 * (p.n / b - 1));
+          return { ...p, tip: LABEL[p.ch] + ': ' + num(p.n) + ', ' + pct(100 * p.n / sent) + ' of all' + (whole ? '' : '. Average ' + one(b) + per), cells: [el('span', 'v', num(p.n)), whole ? '' : mark(x, num(Math.abs(x)) + '%')] }; }) : [] });
     }
     // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
     const isLi = a => a.channel === 'LinkedIn', isRef = a => a.channel === 'Referred', withLi = a => a.tracked || isLi(a) || isRef(a), VT = now.filter(withLi), VA = apps.filter(withLi);
