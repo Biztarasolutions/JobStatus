@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Job status</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="login" hidden>
+  <form id="login-form" class="card">
+    <h1>Job status</h1>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Sign in</button>
+    <p id="login-error" role="alert"></p>
+  </form>
+</main>
+
+<main id="app" hidden>
+  <header>
+    <div><h1>Job status</h1><p class="muted" id="checked"></p></div>
+    <div class="controls">
+      <button id="prev" type="button" aria-label="Previous day with data">‹</button>
+      <input id="date" type="date" aria-label="Date to show">
+      <button id="next" type="button" aria-label="Next day with data">›</button>
+      <button id="latest" type="button">Latest</button>
+      <button id="signout" type="button" class="quiet">Sign out</button>
+    </div>
+  </header>
+  <p id="message" role="status"></p>
+
+  <div id="content">
+    <section class="tiles">
+      <div class="card"><p>Total applications</p><b id="k-total"></b><small id="k-total-d"></small></div>
+      <div class="card"><p>Recruiter actions</p><b id="k-actions"></b><small id="k-rate"></small></div>
+      <div class="card"><p>Sent by Claude</p><b id="k-sent"></b><small id="k-sent-d"></small></div>
+      <div class="card"><p>Typical competition</p><b id="k-med"></b><small>Median applicants per job</small></div>
+      <div class="card"><p>Opened by recruiters</p><b id="k-share"></b><small>Median share of a job's applications</small></div>
+    </section>
+
+    <section class="card"><h2>Day by day</h2><p class="muted">Select a day to see its status.</p>
+      <div class="scroll"><table><thead><tr><th>Date</th><th class="n">Sent by Claude</th><th class="n">Total applications</th><th class="n">Recruiter actions</th></tr></thead><tbody id="days"></tbody></table></div></section>
+
+    <section class="card"><h2>What needs you</h2>
+      <div class="scroll"><table><thead><tr><th>Type</th><th>Job</th><th>What to do</th><th>Open since</th></tr></thead><tbody id="todo"></tbody></table></div></section>
+
+    <div class="two">
+      <section class="card"><h2>What recruiters did</h2><p class="muted" id="outcomes-note"></p><div id="outcomes" class="bars"></div></section>
+      <section class="card"><h2>Least crowded applications</h2><p class="muted">Fewest applicants first. Worth a direct message to the recruiter.</p><div id="crowd" class="bars"></div></section>
+    </div>
+
+    <section class="card">
+      <div class="head"><h2>Applications sent by Claude</h2>
+        <div class="controls">
+          <select id="scope" aria-label="Which applications"><option value="all">All up to this date</option><option value="day">Sent on this date</option></select>
+          <input id="search" type="search" placeholder="Company, role or place" aria-label="Filter applications">
+        </div></div>
+      <p class="muted" id="apps-note"></p>
+      <div class="scroll"><table><thead><tr><th>Company</th><th>Role</th><th>Location</th><th>Applied</th><th class="n">Applicants</th><th class="n">Opened</th><th class="n">% opened</th><th>Early</th><th>Status</th><th>Read on</th></tr></thead><tbody id="apps"></tbody></table></div></section>
+
+    <section class="card"><h2>Not selected</h2><p class="muted">Naukri gives no reason. It only shows which match criteria you missed.</p>
+      <div class="scroll"><table><thead><tr><th>Company</th><th>Role</th><th>Criteria missed</th><th class="n">Applicants</th><th class="n">Opened</th><th>Rejected</th></tr></thead><tbody id="rejections"></tbody></table></div></section>
+  </div>
+</main>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
