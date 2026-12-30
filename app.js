@@ -160,9 +160,9 @@
       if (sent && parts.length > 1) {
         const bar = el('div', 'split'), rows = el('div', 'shares' + (whole ? ' plain' : ''));
         for (const p of parts) {
-          const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = Math.round(10 * (a - b)) / 10, r = el('div', 'row' + (p.now ? '' : ' off')), dot = el('i', '');
-          r.title = LABEL[p.ch] + ': ' + num(p.now) + ' of ' + num(sent) + (whole ? '' : '. Average share ' + pct(b));
-          dot.style.background = p.color; r.append(dot, el('span', 'l', p.short), el('span', 'v', pct(a)), whole ? '' : mark(x, one(Math.abs(x)) + ' pts')); rows.append(r);
+          const a = 100 * p.now / sent, b = 100 * p.all / sentAll, x = Math.round(a - b), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%', r = el('div', 'row' + (p.now ? '' : ' off')), dot = el('i', '');
+          r.title = LABEL[p.ch] + ': ' + num(p.now) + ' of ' + num(sent) + ', ' + pct(a) + (whole ? '' : '. Average share ' + pct(b));
+          dot.style.background = p.color; r.append(dot, el('span', 'l', p.short), el('span', 'v', whole0(a)), whole ? '' : x ? mark(x, Math.abs(x) + ' pts') : el('span', '', '0 pts')); rows.append(r);
           if (p.now) { const seg = el('i', ''); seg.style.cssText = 'flex:' + p.now + ' 1 0;background:' + p.color; seg.title = r.title; bar.append(seg); }
         }
         c.append(bar, rows);
