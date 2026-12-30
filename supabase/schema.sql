@@ -13,7 +13,7 @@ create table if not exists public.job_applications (
 );
 
 alter table public.job_applications
-  add column if not exists channel text not null default 'Naukri',   -- 'Naukri', 'Naukri Direct' (company link opened from Naukri), 'LinkedIn' (Easy Apply) or 'Others'
+  add column if not exists channel text not null default 'Naukri',   -- 'Naukri', 'Naukri Direct' (company link opened from Naukri), 'LinkedIn' (Easy Apply), 'Referred' or 'Others'
   add column if not exists source  text not null default 'Naukri',   -- where it was sent
   add column if not exists invited boolean not null default false,   -- a recruiter invited you first
   add column if not exists tracked boolean not null default true,    -- recruiter activity is visible
@@ -48,7 +48,7 @@ create table if not exists public.recruiter_messages (
 );
 alter table public.recruiter_messages
   add column if not exists relevant boolean not null default true,
-  add column if not exists source text not null default 'Email';   -- 'Naukri', or where else it came from: 'Email', 'LinkedIn' and so on
+  add column if not exists source text not null default 'Email';   -- 'Naukri', 'Referral', or where else it came from: 'Email', 'LinkedIn' and so on
 
 -- One row per company and role that interviewed you, and one per round.
 create table if not exists public.interview_processes (
