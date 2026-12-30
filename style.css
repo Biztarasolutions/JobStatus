@@ -50,3 +50,4 @@ tr.sel td{background:var(--sel)}td button,td a{padding:0;min-height:0;border:0;b
 .since{font-size:12.5px;color:var(--muted);margin:0 0 8px}
 .shares .v small{font-size:12px;font-weight:500;display:inline-block;min-width:36px}td .v{white-space:nowrap}td .v small{color:var(--muted);font-size:12.5px}
 .wide{grid-column:1/-1}.pair{display:grid;gap:0 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));align-items:start}.busy{font-size:13px;font-weight:650;color:var(--good);background:#d6f4e4;border-radius:99px;padding:3px 11px;white-space:nowrap}.busy:empty{display:none}
+.mini{min-height:34px;padding:3px 10px;font-size:13.5px}.busy{display:inline-block;margin:6px 0 2px}

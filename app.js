@@ -53,6 +53,7 @@
   const LI_RESUME_TO = '2025-11-04';   // the last weekly LinkedIn email that listed resume downloads
   const has = (a, e, d) => a.ev[e] && a.ev[e] <= d;
   const viewed = (a, d) => ['viewed', 'resume_viewed', 'contact_viewed', 'shortlisted'].some(e => has(a, e, d));
+  const shortlisted = (a, d) => has(a, 'shortlisted', d);
   const resume = (a, d) => has(a, 'resume_viewed', d);
   const contacted = (a, d) => has(a, 'contact_viewed', d) || has(a, 'emailed', d) || has(a, 'interviewed', d);
   const LABEL = { Naukri: 'Naukri Easy Apply', 'Naukri Direct': 'Naukri-Company', LinkedIn: 'LinkedIn Easy Apply', Referred: 'Referred', Others: 'Others' };
@@ -218,12 +219,14 @@
     JobCharts.legend('c2-legend', [sentBars, ...s2]); JobCharts.draw('c2', { type: 'line', strip: sentBars, labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: num });
 
 
-    // when recruiters opened applications, by the date of the view and whenever the application was sent
-    const seenOn = a => Object.values(a.ev).sort().find(x => viewed(a, x));
-    const s8 = [['Naukri', 'var(--s1)', TA], ['LinkedIn', 'var(--s5)', YL], ['Referred', 'var(--s4)', apps.filter(isRef)]].map(([name, color, l]) => { const v = zero(); for (const a of l) { const on = seenOn(a); if (on && on >= cs && on <= d) v[at.get(bucket(on, g))]++; } return { name, color, values: v }; }).filter(s => s.values.some(Boolean));
-    const act = keys.map((_, i) => s8.reduce((t, s) => t + s.values[i], 0)), top = Math.max(0, ...act);
-    $('c8').closest('.card').hidden = !s8.length; $('c8-top').textContent = top ? 'Busiest: ' + act.flatMap((v, i) => v === top ? [short(keys[i], g)] : []).slice(0, 2).join(', ') + ' (' + num(top) + ')' : '';
-    hint('c8', trendText + 'Views by the ' + g + ' they happened, also of applications sent earlier.' + (TA.length && cs < trackedFrom ? ' Naukri views are known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
+    // when recruiters were active, by the date it happened and whenever the application was sent
+    const what = $('act').value, dated = f => CH.map(p => [LABEL[p.ch], p.color, (f === resume || f === viewed || f === shortlisted ? VA : apps).filter(a => a.channel === p.ch).map(a => Object.values(a.ev).sort().find(x => f(a, x)))]);
+    const unit = { viewed: 'views', resume: 'resume views', contacted: 'contacts', shortlisted: 'shortlists', rounds: 'rounds', reached: 'messages and invites' }[what];
+    const sets = what === 'rounds' ? CH.map(p => [LABEL[p.ch], p.color, went.filter(r => r.ch === p.ch).map(r => r.held_on)]) : what === 'reached' ? FROM.map(p => [p.full, p.color, msgs.filter(p.f).map(m => m.received_on)]) : dated({ viewed, resume, contacted, shortlisted }[what]);
+    const s8 = sets.map(([name, color, on]) => { const v = zero(); for (const x of on) if (x && x >= cs && x <= d) v[at.get(bucket(x, g))]++; return { name, color, values: v }; }).filter(s => s.values.some(Boolean));
+    const act = keys.map((_, i) => s8.reduce((t, s) => t + s.values[i], 0)), top = Math.max(0, ...act), best = act.flatMap((v, i) => top && v === top ? [short(keys[i], g)] : []);
+    $('c8-top').textContent = top ? 'Busiest: ' + best.slice(0, 2).join(', ') + (best.length > 2 ? ' and ' + (best.length - 2) + ' more' : '') + ' (' + num(top) + ')' : '';
+    hint('c8', trendText + 'Number of ' + unit + ' by the ' + g + ' they happened, also for applications sent earlier.' + (what !== 'rounds' && what !== 'reached' && TA.length && cs < trackedFrom ? ' Naukri is known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
     JobCharts.legend('c8-legend', s8); JobCharts.draw('c8', { type: 'bar', labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num });
 
     // recruiters per month
@@ -299,7 +302,7 @@
   $('next').onclick = () => { const n = span(S.from, S.date), b = clamp(add(S.date, n)); show(add(b, 1 - n), b); };
   $('from').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x, x > S.date ? x : S.date) : render(); };
   $('date').onchange = e => { const x = e.target.value && clamp(e.target.value); x ? show(x < S.from ? x : S.from, x) : render(); };
-  $('channel').onchange = $('by').onchange = $('fit').onchange = render;
+  $('channel').onchange = $('by').onchange = $('fit').onchange = $('act').onchange = render;
   $('grain').onclick = e => { if (e.target.dataset.g) { S.grain = e.target.dataset.g; render(); } };
   for (const id of ['msg-status', 'msg-kind', 'app-status']) $(id).onchange = () => { S.msgs = 50; S.apps = 100; details(); };
   for (const id of ['msg-search', 'search']) $(id).oninput = () => details();
