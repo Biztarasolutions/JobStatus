@@ -231,11 +231,13 @@
     // comparison
     const rowOf = (l, list, n, got, sub) => ({ l, list, n, got, sub });
     const chan = Object.keys(LABEL).map(c => { const list = now.filter(a => a.channel === c); return rowOf(LABEL[c], c === 'Naukri' ? T : list, list.length + (c === 'Naukri' ? sent - now.length : 0), wNow.filter(x => x.ch === c).length, c); }).filter(r => r.n || r.got);
-    const kinds = [['A recruiter invited you', T.filter(a => a.invited)], ['You found the job', T.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', T.filter(a => !a.invited && a.sent_by === 'Claude')], ['Relevant jobs', T.filter(a => a.relevant)], ['Not relevant jobs', T.filter(a => !a.relevant)]].filter(r => r[1].length).map(([l, x]) => rowOf(l, x, x.length, count(x)((a, y) => has(a, 'interviewed', y))));
-    $('c5-note').textContent = 'Applications sent in these dates. Interviews are the rounds that took place in these dates, also for older applications.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (kinds.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : '');
-    const share = (r, f, ok) => ok && r.list.length ? pct(rate(r.list, f)) : '—', cells5 = r => [[r.l, 'w'], [num(r.n), 'n'], [share(r, viewed, !r.sub || ['Naukri', 'LinkedIn', 'Referred'].includes(r.sub)), 'n'], [share(r, contacted, true), 'n'], [share(r, (a, x) => has(a, 'shortlisted', x), !r.sub || r.sub === 'Naukri'), 'n'], [r.sub ? num(r.got) : r.got ? num(r.got) + (r.n ? ' (' + (100 * r.got / r.n < .1 ? 'under 0.1%' : pct(100 * r.got / r.n)) + ')' : '') : '0', 'n']];
+    // two separate splits of the same Naukri applications; each adds up to all of them
+    const split = l => l.filter(x => x[1].length).map(([l, x]) => rowOf(l, x, x.length, 0));
+    const found = split([['A recruiter invited you', T.filter(a => a.invited)], ['You found the job', T.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', T.filter(a => !a.invited && a.sent_by === 'Claude')]]), fitting = split([['Relevant', T.filter(a => a.relevant)], ['Not relevant', T.filter(a => !a.relevant)]]);
+    $('c5-note').textContent = 'Applications sent in these dates. Interviews are the rounds that took place in these dates, also for older applications.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (found.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : '');
+    const share = (r, f, ok) => ok && r.list.length ? pct(rate(r.list, f)) : '—', cells5 = r => [[r.l, 'w'], [num(r.n), 'n'], [share(r, viewed, !r.sub || ['Naukri', 'LinkedIn', 'Referred'].includes(r.sub)), 'n'], [share(r, contacted, true), 'n'], [share(r, (a, x) => has(a, 'shortlisted', x), !r.sub || r.sub === 'Naukri'), 'n'], [num(r.got), 'n']], cells4 = r => cells5(r).slice(0, 5);
     table('c5', chan, cells5, 'No applications in these dates.');
-    $('c5b').closest('.scroll').hidden = !kinds.length; table('c5b', kinds, cells5, '');
+    for (const [id, rows] of [['c5b', found], ['c5c', fitting]]) { $(id).closest('.scroll').hidden = rows.length < 2; table(id, rows, cells4, ''); }
   }
 
   // ---- page 2
