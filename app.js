@@ -114,6 +114,7 @@
     $('from').value = S.from; $('date').value = S.date; $('prev').disabled = S.from <= first; $('next').disabled = S.date >= last;
     for (const p of ['summary', 'details']) { $(p).hidden = S.page !== p; S.page === p ? $('tab-' + p).setAttribute('aria-current', 'page') : $('tab-' + p).removeAttribute('aria-current'); }
     for (const b of $('grain').children) { b.setAttribute('aria-pressed', String(b.dataset.g === S.grain)); }
+    const since = 'Naukri insights start on ' + day(trackedFrom) + ($('fit').value && first < trackedFrom ? '. Older Naukri applications are left out here, because their job titles are not known' : '') + '.'; $('since').dataset.tip = since; $('since').setAttribute('aria-label', since);
     S.page === 'summary' ? summary() : details();
   }
 
@@ -124,7 +125,6 @@
   function summary() {
     const d = S.date, from = S.from, len = span(from, d), apps = picked().filter(a => a.applied_on <= d);
     const now = apps.filter(a => a.applied_on >= from), allDays = span(first, d), appSpan = Math.max(len, span(firstApp, d)), whole = from <= first;
-    $('since').textContent = 'Naukri insights start on ' + day(trackedFrom) + ($('fit').value && first < trackedFrom ? '. Older Naukri applications are left out here, because their job titles are not known' : '') + '.';
     const T = now.filter(a => a.tracked), TA = apps.filter(a => a.tracked), rate = (l, f) => l.length ? 100 * l.filter(a => f(a, last)).length / l.length : null;
     const sent = now.length + sumDaily(from, d), sentAll = apps.length + sumDaily(first, d);
     const msgs = data.messages.filter(m => m.received_on <= d && through(m)), mNow = msgs.filter(m => m.received_on >= from), need = msgs.filter(m => m.kind === 'Email' && (m.relevant || $('fit').value)), needNow = need.filter(m => m.received_on >= from), done = m => msgStatus(m, last) === 'Replied';

@@ -19,24 +19,21 @@
 </main>
 
 <main id="app" hidden>
-  <header>
+  <header class="topbar">
     <h1>Job status</h1>
     <nav><button type="button" id="tab-summary">Summary</button><button type="button" id="tab-details">Details</button></nav>
-    <button id="signout" type="button" class="quiet">Sign out</button>
+    <div class="bar" id="bar" hidden>
+      <div class="range"><button id="prev" type="button" aria-label="Earlier dates">‹</button><input id="from" type="date" aria-label="From"><span aria-hidden="true">–</span><input id="date" type="date" aria-label="To"><button id="next" type="button" aria-label="Later dates">›</button></div>
+      <select id="fit" aria-label="Job type"><option value="">All jobs</option><option value="yes">Relevant</option><option value="no">Not relevant</option></select>
+      <select id="channel" aria-label="Applied through"><option value="">All channels</option><option value="Naukri">Naukri Easy Apply</option><option value="Naukri Direct">Naukri-Company</option><option value="LinkedIn">LinkedIn Easy Apply</option><option>Referred</option><option>Others</option></select>
+      <select id="by" aria-label="Sent by"><option value="">You and Claude</option><option value="You">You</option><option value="Claude">Claude</option></select>
+      <button id="since" type="button" class="info">i</button>
+    </div>
+    <button id="signout" type="button" class="quiet" aria-label="Sign out" title="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H6.500A1.500 1.500 0 0 0 5 5.500v13A1.500 1.500 0 0 0 6.500 20H14M10 12h10M16.500 8.500 20 12l-3.500 3.500"/></svg></button>
   </header>
-  <div class="bar" id="bar" hidden>
-    <button id="prev" type="button" aria-label="Earlier dates">‹</button>
-    <label>From<input id="from" type="date"></label>
-    <label>To<input id="date" type="date"></label>
-    <button id="next" type="button" aria-label="Later dates">›</button>
-    <label>Job type<select id="fit"><option value="">All jobs</option><option value="yes">Relevant</option><option value="no">Not relevant</option></select></label>
-    <label>Applied through<select id="channel"><option value="">All</option><option value="Naukri">Naukri Easy Apply</option><option value="Naukri Direct">Naukri-Company</option><option value="LinkedIn">LinkedIn Easy Apply</option><option>Referred</option><option>Others</option></select></label>
-    <label>Sent by<select id="by"><option value="">You and Claude</option><option value="You">You</option><option value="Claude">Claude</option></select></label>
-  </div>
   <p id="message" role="status"></p>
 
   <div id="summary" class="page" hidden>
-    <p class="since" id="since"></p>
     <section class="hero"><h2 id="hero-title"></h2><div class="wins" id="wins"></div></section>
     <section class="tiles" id="tiles" aria-label="Key numbers"></section>
     <section class="card"><div class="head"><div><h2>Applications over time</h2></div><div class="group" id="grain"><button type="button" data-g="day">Daily</button><button type="button" data-g="week">Weekly</button><button type="button" data-g="month">Monthly</button></div></div><div class="legend" id="c1-legend"></div><div class="chart" id="c1"></div></section>

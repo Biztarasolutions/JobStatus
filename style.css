@@ -8,7 +8,7 @@ h1{font-size:22px;margin:0;font-weight:750}h2{font-size:18px;margin:0;font-weigh
 header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}nav{display:flex;gap:4px;flex:1}
 nav button{border-color:transparent;background:none;border-radius:999px;padding:6px 16px;font-weight:600;color:var(--muted)}nav button[aria-current]{background:var(--accent);color:#fff}
 .head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}header+.bar{margin-top:10px;position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .bar label{display:grid;font-size:12.5px;color:var(--muted)}.bar label select,.bar label input{color:var(--fg);font-size:15px}
 .group{display:flex;gap:4px;flex-wrap:wrap}.group button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
 .page{display:grid;gap:18px;margin-top:10px}.page>*{min-width:0}
@@ -38,7 +38,6 @@ tr.sel td{background:var(--sel)}td button,td a{padding:0;min-height:0;border:0;b
 /* long tables scroll in their own box, so scrolling beside them moves the page */
 #details .scroll{max-height:min(520px,65vh);overflow:auto;scrollbar-gutter:stable}
 #details .scroll thead th{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:0 1px 0 var(--line)}
-@media(max-width:760px){header+.bar{position:static}}
 #bar{gap:10px 8px}#channel{width:158px}#by{width:154px}
 .compact p{display:flex;align-items:center;gap:9px}.compact .icon{display:inline-flex;width:28px;height:28px;border-radius:9px;background:#fff;align-items:center;justify-content:center}.compact .icon svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .compact .top{display:flex;align-items:center;gap:10px;margin-top:4px}.compact .top .cmp{margin:0}.compact .spark{width:88px;height:34px;margin-left:auto;flex:none}.compact .spark .line{fill:none;stroke:var(--s1);stroke-width:1.8;stroke-linecap:round}.compact .spark .area{fill:var(--s1);opacity:.15}.compact .spark circle{fill:var(--s1)}
@@ -47,8 +46,12 @@ tr.sel td{background:var(--sel)}td button,td a{padding:0;min-height:0;border:0;b
 .shares{font-size:13px;font-variant-numeric:tabular-nums}.shares .row{display:grid;grid-template-columns:8px 1fr auto 80px;gap:8px;align-items:center;padding:2px 0}.shares.plain .row{grid-template-columns:8px 1fr auto}.shares .row i{width:8px;height:8px;border-radius:50%}.shares .row .v{font-weight:600}.shares .row .pill{justify-self:end}
 .compact .spark .line{stroke:var(--ink)}.compact .spark .area,.compact .spark circle{fill:var(--ink)}.compact .chip{margin-left:auto;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}.shares .row span{text-align:right}.shares .row .l{text-align:left}
 .t-green .pill.pos{background:#b4e8cd}
-.since{font-size:12.5px;color:var(--muted);margin:0 0 8px}
 .shares .v small{font-size:12px;font-weight:500;display:inline-block;min-width:36px}td .v{white-space:nowrap}td .v small{color:var(--muted);font-size:12.5px}
 .wide{grid-column:1/-1}.pair{display:grid;gap:0 32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));align-items:start}.busy{font-size:13px;font-weight:650;color:var(--good);background:#d6f4e4;border-radius:99px;padding:3px 11px;white-space:nowrap}.busy:empty{display:none}
 .mini{min-height:34px;padding:3px 10px;font-size:13.5px}.busy{display:inline-block;margin:6px 0 2px}
 .chart .soft{fill:#7d958a}.chart .sum{fill:var(--fg);font-weight:600;stroke:var(--panel);stroke-width:3;paint-order:stroke}
+.topbar{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;margin-top:-10px;flex-wrap:nowrap;gap:8px 12px}.topbar h1{font-size:20px;white-space:nowrap}.topbar nav{flex:none}.topbar nav button{padding:5px 13px}.topbar button,.topbar input,.topbar select{min-height:36px;font-size:14px;padding:5px 9px}
+.topbar .bar{margin-left:18px;flex:1;flex-wrap:nowrap;align-items:center;gap:8px;justify-content:flex-end}.topbar .range{display:flex;align-items:center;gap:4px;color:var(--muted)}.topbar .range button{padding:5px 10px}.topbar .range input{color:var(--fg);width:134px}.topbar .bar select{width:auto;max-width:150px;min-width:0;text-overflow:ellipsis}
+.topbar #signout{padding:5px 7px;margin-left:auto;display:inline-flex;align-items:center}.topbar #signout svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.topbar .info{position:relative;min-height:22px;width:22px;height:22px;padding:0;border-radius:50%;font-size:12.5px;font-weight:700;color:var(--muted);flex:none}.info:is(:hover,:focus)::after{content:attr(data-tip);position:absolute;right:0;top:30px;width:max-content;max-width:min(260px,70vw);background:var(--fg);color:#fff;font-size:12.5px;font-weight:500;line-height:1.45;text-align:left;border-radius:9px;padding:7px 11px;z-index:4}
+@media(max-width:1215px){.topbar{flex-wrap:wrap}.topbar .bar{order:3;flex:1 0 100%;margin-left:0;justify-content:flex-start;flex-wrap:wrap}}@media(max-width:760px){.topbar{position:static}.topbar .bar select{flex:1}.topbar .range{flex:1 0 100%}.topbar .range input{flex:1;width:auto}}
