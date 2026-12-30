@@ -167,20 +167,22 @@
     const year = apps.filter(a => a.applied_on >= ys), YT = year.filter(a => a.tracked), yearText = (span(ys, d) > 334 ? 'The 12 months to ' + day(d) : 'From ' + day(first) + ', when your data starts, to ' + day(d)) + '. ';
     $('c3').closest('.card').hidden = !YT.length;   // needs recruiter activity, known from trackedFrom
     // applications over time
-    const g = S.grain, keys = keysFor(ys, d, g), at = new Map(keys.map((k, i) => [k, i])), zero = () => keys.map(() => 0), nk = zero(), cl = zero(), dr = zero(), nd = zero(), lk = zero(), rf = zero();
-    for (const a of year) (a.channel === 'LinkedIn' ? lk : a.channel === 'Referred' ? rf : a.channel === 'Others' ? dr : a.channel === 'Naukri Direct' ? nd : a.sent_by === 'Claude' ? cl : nk)[at.get(bucket(a.applied_on, g))]++;
-    for (const x of dailyOn()) if (x.applied_on >= ys && x.applied_on <= d) nk[at.get(bucket(x.applied_on, g))] += x.count;
+    const g = S.grain, cs = g === 'day' ? [add(d, -29), first].sort()[1] : ys, trend = year.filter(a => a.applied_on >= cs), trendText = g === 'day' ? 'The ' + num(span(cs, d)) + ' days to ' + day(d) + '. ' : yearText;   // daily bars cover 30 days
+    const keys = keysFor(cs, d, g), at = new Map(keys.map((k, i) => [k, i])), zero = () => keys.map(() => 0), nk = zero(), cl = zero(), dr = zero(), nd = zero(), lk = zero(), rf = zero();
+    for (const a of trend) (a.channel === 'LinkedIn' ? lk : a.channel === 'Referred' ? rf : a.channel === 'Others' ? dr : a.channel === 'Naukri Direct' ? nd : a.sent_by === 'Claude' ? cl : nk)[at.get(bucket(a.applied_on, g))]++;
+    for (const x of dailyOn()) if (x.applied_on >= cs && x.applied_on <= d) nk[at.get(bucket(x.applied_on, g))] += x.count;
     const s1 = [{ name: 'Naukri Easy Apply, sent by you', color: 'var(--s1)', values: nk }, { name: 'Naukri Easy Apply, sent by Claude', color: 'var(--s3)', values: cl }, { name: 'Naukri-Company', color: 'var(--s4)', values: nd }, { name: 'LinkedIn Easy Apply', color: 'var(--s5)', values: lk }, { name: 'Referred', color: 'var(--s6)', values: rf }, { name: 'Others', color: 'var(--s2)', values: dr }].filter(s => s.values.some(Boolean));
-    $('c1-note').textContent = yearText + (ys >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : '');
+    $('c1-note').textContent = trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : '');
     JobCharts.legend('c1-legend', s1); JobCharts.draw('c1', { type: 'bar', labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
     // response rate by the week or month sent
-    const by = (l, f) => keys.map(k => l.filter(a => bucket(a.applied_on, g) === k)).map(c => c.length >= 5 ? rate(c, f) : null), YL = year.filter(a => a.channel === 'LinkedIn'), ch = $('channel').value;
+    const g2 = g === 'day' ? 'week' : g, k2 = keysFor(ys, d, g2);   // single days have too few applications for a percentage
+    const by = (l, f) => k2.map(k => l.filter(a => bucket(a.applied_on, g2) === k)).map(c => c.length >= 5 ? rate(c, f) : null), YL = year.filter(a => a.channel === 'LinkedIn'), ch = $('channel').value;
     const s2 = [['Naukri: viewed', 'var(--s1)', YT, viewed], ['Naukri: resume viewed', 'var(--s2)', YT, (a, x) => has(a, 'resume_viewed', x)], ['Naukri: contacted', 'var(--s3)', YT, contacted], ['LinkedIn: viewed', 'var(--s5)', YL, viewed], ...(direct ? [[LABEL[ch] + ': contacted', 'var(--s3)', year, contacted]] : [])]
       .map(([name, color, l, f]) => ({ name, color, values: by(l, f) })).filter(s => s.values.some(v => v != null));
     $('c2').closest('.card').hidden = !s2.length;
-    $('c2-note').textContent = yearText + 'Share of the applications you sent in each ' + g + '. ' + (YT.length && ys < trackedFrom ? 'Naukri shows recruiter activity only for jobs sent from ' + day(trackedFrom) + ' on. ' : '') + 'A ' + g + ' with fewer than 5 is left out.';
-    JobCharts.legend('c2-legend', s2); JobCharts.draw('c2', { type: 'line', labels: s2.length ? keys.map(k => short(k, g)) : [], series: s2, fmt: pct });
+    $('c2-note').textContent = yearText + 'Share of the applications you sent in each ' + g2 + '. ' + (YT.length && ys < trackedFrom ? 'Naukri shows recruiter activity only for jobs sent from ' + day(trackedFrom) + ' on. ' : '') + 'A ' + g2 + ' with fewer than 5 is left out.';
+    JobCharts.legend('c2-legend', s2); JobCharts.draw('c2', { type: 'line', labels: s2.length ? k2.map(k => short(k, g2)) : [], series: s2, fmt: pct });
 
     // funnel
     $('c3-note').textContent = yearText + 'Naukri Easy Apply applications' + (ys < trackedFrom ? ' sent from ' + day(trackedFrom) + ' on.' : '.');
