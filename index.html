@@ -20,52 +20,44 @@
 
 <main id="app" hidden>
   <header>
-    <div><h1>Job status</h1><p class="muted" id="checked"></p></div>
-    <div class="controls">
-      <button id="prev" type="button" aria-label="Previous day with data">‹</button>
-      <input id="date" type="date" aria-label="Date to show">
-      <button id="next" type="button" aria-label="Next day with data">›</button>
-      <button id="latest" type="button">Latest</button>
-      <button id="signout" type="button" class="quiet">Sign out</button>
-    </div>
+    <h1>Job status</h1>
+    <nav><button type="button" id="tab-summary">Summary</button><button type="button" id="tab-details">Details</button></nav>
+    <button id="signout" type="button" class="quiet">Sign out</button>
   </header>
+  <div class="bar" id="bar" hidden>
+    <div class="group"><button id="prev" type="button" aria-label="Previous day">‹</button><input id="date" type="date" aria-label="Date to show"><button id="next" type="button" aria-label="Next day">›</button><button id="latest" type="button">Latest</button></div>
+    <label>Applied through<select id="channel"><option value="">Naukri and direct</option><option>Naukri</option><option>Direct</option></select></label>
+    <label>Sent by<select id="by"><option value="">You and Claude</option><option value="You">You</option><option value="Claude">Claude</option></select></label>
+  </div>
   <p id="message" role="status"></p>
 
-  <div id="content">
-    <section class="tiles">
-      <div class="card"><p>Total applications</p><b id="k-total"></b><small id="k-total-d"></small></div>
-      <div class="card"><p>Recruiter actions</p><b id="k-actions"></b><small id="k-rate"></small></div>
-      <div class="card"><p>Sent by Claude</p><b id="k-sent"></b><small id="k-sent-d"></small></div>
-      <div class="card"><p>Typical competition</p><b id="k-med"></b><small>Median applicants per job</small></div>
-      <div class="card"><p>Opened by recruiters</p><b id="k-share"></b><small>Median share of a job's applications</small></div>
-    </section>
-
-    <section class="card"><h2>Day by day</h2><p class="muted">Select a day to see its status.</p>
-      <div class="scroll"><table><thead><tr><th>Date</th><th class="n">Sent by Claude</th><th class="n">Total applications</th><th class="n">Recruiter actions</th></tr></thead><tbody id="days"></tbody></table></div></section>
-
-    <section class="card"><h2>What needs you</h2>
-      <div class="scroll"><table><thead><tr><th>Type</th><th>Job</th><th>What to do</th><th>Open since</th></tr></thead><tbody id="todo"></tbody></table></div></section>
-
+  <div id="summary" class="page" hidden>
+    <div class="head"><div><h2 id="kpi-title"></h2><p class="muted" id="kpi-note"></p></div>
+      <div class="group" id="period" role="group" aria-label="Period"><button type="button" data-p="1">This day</button><button type="button" data-p="7">7 days</button><button type="button" data-p="30">30 days</button><button type="button" data-p="0">All</button></div></div>
+    <section class="tiles" id="tiles"></section>
+    <section class="card"><div class="head"><div><h2>Applications over time</h2><p class="muted" id="c1-note"></p></div><div class="group" id="grain"><button type="button" data-g="month">Monthly</button><button type="button" data-g="week">Weekly</button></div></div><div class="legend" id="c1-legend"></div><div class="chart" id="c1"></div></section>
     <div class="two">
-      <section class="card"><h2>What recruiters did</h2><p class="muted" id="outcomes-note"></p><div id="outcomes" class="bars"></div></section>
-      <section class="card"><h2>Least crowded applications</h2><p class="muted">Fewest applicants first. Worth a direct message to the recruiter.</p><div id="crowd" class="bars"></div></section>
+      <section class="card"><h2>How recruiters respond</h2><p class="muted" id="c2-note"></p><div class="legend" id="c2-legend"></div><div class="chart" id="c2"></div></section>
+      <section class="card"><h2>How far your applications get</h2><p class="muted" id="c3-note"></p><div class="bars" id="c3"></div></section>
+      <section class="card"><h2>Recruiters who reached out</h2><p class="muted">Per month: Naukri invites and direct emails.</p><div class="legend" id="c4-legend"></div><div class="chart" id="c4"></div></section>
+      <section class="card"><h2>What gets a response</h2><p class="muted" id="c5-note"></p><div class="scroll"><table><thead><tr><th>Naukri applications</th><th class="n">Sent</th><th class="n">Viewed</th><th class="n">Contacted</th><th class="n">Shortlisted</th></tr></thead><tbody id="c5"></tbody></table></div></section>
     </div>
+  </div>
 
-    <section class="card">
-      <div class="head"><h2>Applications sent by Claude</h2>
-        <div class="controls">
-          <select id="scope" aria-label="Which applications"><option value="all">All up to this date</option><option value="day">Sent on this date</option></select>
-          <input id="search" type="search" placeholder="Company, role or place" aria-label="Filter applications">
-        </div></div>
-      <p class="muted" id="apps-note"></p>
-      <div class="scroll"><table><thead><tr><th>Company</th><th>Role</th><th>Location</th><th>Applied</th><th class="n">Applicants</th><th class="n">Opened</th><th class="n">% opened</th><th>Early</th><th>Status</th><th>Read on</th></tr></thead><tbody id="apps"></tbody></table></div></section>
-
-    <section class="card"><h2>Not selected</h2><p class="muted">Naukri gives no reason. It only shows which match criteria you missed.</p>
-      <div class="scroll"><table><thead><tr><th>Company</th><th>Role</th><th>Criteria missed</th><th class="n">Applicants</th><th class="n">Opened</th><th>Rejected</th></tr></thead><tbody id="rejections"></tbody></table></div></section>
+  <div id="details" class="page" hidden>
+    <section class="card"><h2>What needs you</h2><div class="scroll"><table><thead><tr><th>Type</th><th>Job</th><th>What to do</th><th>Open since</th></tr></thead><tbody id="todo"></tbody></table></div></section>
+    <section class="card" id="msg-card"><div class="head"><div><h2>Recruiters who contacted you</h2><p class="muted" id="msg-note"></p></div>
+      <div class="bar"><select id="msg-status" aria-label="Reply status"><option value="open">Needs your reply</option><option value="">All</option><option>Replied</option><option>Not replied</option><option>Waiting on you</option><option>Handled</option><option>No reply needed</option></select><select id="msg-kind" aria-label="Kind"><option value="Email">Direct emails</option><option value="Naukri invite">Naukri invites</option><option value="">Emails and invites</option></select><input id="msg-search" type="search" placeholder="Name, company or job" aria-label="Search recruiters"></div></div>
+      <div class="scroll"><table><thead><tr><th>Received</th><th>From</th><th>About</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody id="msgs"></tbody></table></div><button type="button" class="more" id="msgs-more" hidden>Show more</button></section>
+    <section class="card"><div class="head"><div><h2>All applications</h2><p class="muted" id="apps-note"></p></div>
+      <div class="bar"><select id="scope" aria-label="Dates"><option value="all">Up to this date</option><option value="day">Sent on this date</option></select><select id="app-status" aria-label="Status"><option value="">Any status</option><option>Shortlisted</option><option>Contacted</option><option>Resume viewed</option><option>Viewed</option><option>Not selected</option><option>No activity yet</option><option>Sent, not tracked</option></select><input id="search" type="search" placeholder="Company, role or place" aria-label="Search applications"></div></div>
+      <div class="scroll"><table><thead><tr><th>Company</th><th>Role</th><th>Location</th><th>Applied</th><th>Through</th><th>Sent by</th><th>Status</th><th>Since</th><th class="n">Applicants</th><th class="n">Opened</th></tr></thead><tbody id="apps"></tbody></table></div><button type="button" class="more" id="apps-more" hidden>Show more</button></section>
+    <section class="card"><h2>Day by day</h2><p class="muted">Select a day to see its status.</p><div class="scroll"><table><thead><tr><th>Date</th><th class="n">Naukri</th><th class="n">Direct</th><th class="n">Viewed</th><th class="n">Contacted</th><th class="n">Not selected</th><th class="n">Recruiters reached out</th></tr></thead><tbody id="days"></tbody></table></div><button type="button" class="more" id="days-more" hidden>Show more</button></section>
   </div>
 </main>
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="charts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

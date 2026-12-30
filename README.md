@@ -2,7 +2,7 @@
 
 A static page that shows job application status for any date you pick. The data lives in Supabase and needs a sign-in to read.
 
-- `index.html`, `app.js`, `style.css`: the page
+- `index.html`, `app.js`, `charts.js`, `style.css`: the page (Summary and Details)
 - `config.js`: Supabase project address and publishable key (both are public values)
 - `supabase/schema.sql`: tables, access rules and the function that saves a day's results
 - `vendor/supabase.js`: supabase-js 2.121.0
@@ -27,5 +27,9 @@ select private.sync_job_status('{
   "todo": [{"kind": "Follow up", "item": "Example", "detail": "Send a message."}]
 }');
 ```
+
+Other keys are `events` (viewed, contacted and so on), `messages` (recruiters who wrote to you) and `daily`. Set `"channel": "Direct"` on an application sent through a company's own site. The comment above the function in `supabase/schema.sql` lists every field.
+
+For a large load, import a CSV with the columns `id` and `payload` into `private.sync_inbox`, then run `select private.sync_job_status(payload::jsonb) from private.sync_inbox order by id;` and empty the table.
 
 `todo` is the full list of open items. Any item left out is closed on that date.
