@@ -32,6 +32,8 @@ Other keys are `events` (viewed, contacted and so on), `messages` (recruiters wh
 
 Each interview carries the `channel` you applied through, and `applied_on`, `application_id`, `sent_by` and `via` when known, so the filters apply to it.
 
+On Naukri, an action is often stamped with the time of applying. Its real date is then the `modified` time of the "Applied" status, so send that one in `events`.
+
 Interview rounds count as attended unless they were moved or you wrote that you could not join. Interview results are always the latest ones, not those of the picked date. With no next round or offer 30 days after the last round, the page shows the process as not selected at that round. `relevant` is false for jobs outside your profile, such as data engineering. `channel` is `Naukri`, `Naukri Direct` for a company link opened from Naukri, `LinkedIn` for LinkedIn Easy Apply, `Referred` when someone at the company referred you, or `Others` for a career site found any other way. A message `source` of `Naukri` counts as Naukri, `Referral` counts as Referred, anything else counts as Others. A message with kind `Referral` is the referral itself, and `replied_on` is the day you applied. The comment above the function in `supabase/schema.sql` lists every field.
 
 For a large load, import a CSV with the columns `id` and `payload` into `private.sync_inbox`, then run `select private.sync_job_status(payload::jsonb) from private.sync_inbox order by id;` and empty the table.

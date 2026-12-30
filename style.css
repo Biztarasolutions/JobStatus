@@ -17,7 +17,7 @@ nav button{border-color:transparent;background:none;border-radius:999px;padding:
 .wins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px 28px}.wins b{display:block;font-size:34px;line-height:1.1;font-weight:800;color:var(--sun);font-variant-numeric:tabular-nums}.wins span{font-size:14.5px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
 .tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
-.tiles .card{padding:16px 18px;border:0;background:var(--tint)}.tiles p{font-size:14.5px;font-weight:600}.tiles b{display:block;font-size:32px;line-height:1.25;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}.tiles small{color:var(--fg);opacity:.8}
+.tiles .card{padding:16px 18px;border:0;background:var(--tint)}.tiles p{font-size:14.5px;font-weight:600}.tiles b{display:block;font-size:32px;line-height:1.25;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}.tiles small{color:var(--fg);opacity:.8}.tiles .two{display:flex;gap:22px;margin-top:4px}.tiles .act{display:block}
 .t-blue{--tint:#e2f1ff;--ink:#0f5ea8}.t-sun{--tint:#fff1cc;--ink:#8a5800}.t-green{--tint:#d8f6e6;--ink:#0a7048}.t-pink{--tint:#ffe6ef;--ink:#b02c64}
 .up{color:var(--good);font-weight:650}.down{color:var(--soft);font-weight:650}.tiles .cmp{font-size:13.5px}
 .two{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr))}
