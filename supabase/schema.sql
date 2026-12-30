@@ -60,6 +60,12 @@ create table if not exists public.interview_processes (
   on_hold_on  date,
   note        text
 );
+alter table public.interview_processes
+  add column if not exists channel        text not null default 'Others',   -- how you applied, same values as job_applications.channel
+  add column if not exists applied_on     date,                             -- empty when no application email was found
+  add column if not exists application_id text,                             -- the job_applications row it came from, when known
+  add column if not exists sent_by        text not null default 'You',
+  add column if not exists via            text;                             -- short reason for the channel, when there is no application date
 create table if not exists public.interview_rounds (
   process_id text not null references public.interview_processes(id) on delete cascade,
   label      text not null,
@@ -160,7 +166,7 @@ create table if not exists private.sync_inbox (id int primary key, payload text 
 --   events:       [{id, event, on}]
 --   daily:        [{on, count}]
 --   messages:     [{id, on, kind, sender, company, subject, topic, needs_reply, replied_on?, followed_up_on?, application_id?, relevant?, source?}]
---   interviews:   [{id, company, role, rejected_on?, offered_on?, on_hold_on?, note?, rounds: [{label, round_no?, invited_on, held_on, moved_from?, attended?}]}]
+--   interviews:   [{id, company, role, channel?, applied_on?, application_id?, sent_by?, via?, rejected_on?, offered_on?, on_hold_on?, note?, rounds: [{label, round_no?, invited_on, held_on, moved_from?, attended?}]}]
 --   status:       [{id, status?, applicants?, opened?, early?}]
 --   checks:       [{at, total, actions}]
 --   outcomes:     [{outcome, count}]
@@ -195,11 +201,12 @@ begin
   on conflict (id) do update set needs_reply = excluded.needs_reply, replied_on = excluded.replied_on, followed_up_on = excluded.followed_up_on,
     application_id = excluded.application_id, subject = excluded.subject, topic = excluded.topic, company = excluded.company, relevant = excluded.relevant, source = excluded.source;
 
-  insert into public.interview_processes (id, company, role, rejected_on, offered_on, on_hold_on, note)
-  select x.id, x.company, x.role, x.rejected_on, x.offered_on, x.on_hold_on, x.note
-  from jsonb_to_recordset(coalesce(p->'interviews', '[]')) as x(id text, company text, role text, rejected_on date, offered_on date, on_hold_on date, note text)
+  insert into public.interview_processes (id, company, role, rejected_on, offered_on, on_hold_on, note, channel, applied_on, application_id, sent_by, via)
+  select x.id, x.company, x.role, x.rejected_on, x.offered_on, x.on_hold_on, x.note, coalesce(x.channel, 'Others'), x.applied_on, x.application_id, coalesce(x.sent_by, 'You'), x.via
+  from jsonb_to_recordset(coalesce(p->'interviews', '[]')) as x(id text, company text, role text, rejected_on date, offered_on date, on_hold_on date, note text, channel text, applied_on date, application_id text, sent_by text, via text)
   on conflict (id) do update set company = excluded.company, role = excluded.role, rejected_on = excluded.rejected_on,
-    offered_on = excluded.offered_on, on_hold_on = excluded.on_hold_on, note = excluded.note;
+    offered_on = excluded.offered_on, on_hold_on = excluded.on_hold_on, note = excluded.note,
+    channel = excluded.channel, applied_on = excluded.applied_on, application_id = excluded.application_id, sent_by = excluded.sent_by, via = excluded.via;
   delete from public.interview_rounds r using jsonb_array_elements(coalesce(p->'interviews', '[]')) e where r.process_id = e->>'id';
   insert into public.interview_rounds (process_id, label, round_no, invited_on, held_on, moved_from, attended)
   select e->>'id', x.label, x.round_no, x.invited_on, x.held_on, x.moved_from, coalesce(x.attended, true)

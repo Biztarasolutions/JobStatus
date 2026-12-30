@@ -37,6 +37,7 @@
       data = { apps, status, daily, messages, todo, ints: ints.map(i => ({ ...i, rounds: rounds.filter(r => r.process_id === i.id).sort((a, b) => a.held_on.localeCompare(b.held_on) || (a.round_no || 0) - (b.round_no || 0)) })) };
       const by = new Map(apps.map(a => [a.id, a])); for (const a of apps) a.ev = {};
       for (const e of events) if (by.has(e.application_id)) by.get(e.application_id).ev[e.event] = e.event_date;
+      for (const i of data.ints) { const r = i.rounds.find(r => r.attended), a = by.get(i.application_id); if (r && a) a.ev.interviewed = r.held_on; }
     } catch (e) { $('message').textContent = 'The data could not be loaded: ' + e.message; return; }
     const dates = [...data.apps.map(a => a.applied_on), ...data.daily.map(d => d.applied_on), ...data.status.map(s => s.status_date), ...data.messages.map(m => m.received_on)].sort();
     if (!dates.length) { $('message').textContent = 'No data to show. Either nothing is saved yet, or this account is not on the viewer list.'; return; }
@@ -50,7 +51,8 @@
   // ---- figures as they stood at the end of date d
   const has = (a, e, d) => a.ev[e] && a.ev[e] <= d;
   const viewed = (a, d) => ['viewed', 'resume_viewed', 'contact_viewed', 'shortlisted'].some(e => has(a, e, d));
-  const contacted = (a, d) => has(a, 'contact_viewed', d) || has(a, 'emailed', d);
+  const contacted = (a, d) => has(a, 'contact_viewed', d) || has(a, 'emailed', d) || has(a, 'interviewed', d);
+  const LABEL = { Naukri: 'Naukri Easy Apply', 'Naukri Direct': 'Naukri-Company', LinkedIn: 'LinkedIn Easy Apply', Others: 'Others' };
   const fits = x => !$('fit').value || x.relevant === ($('fit').value === 'yes');
   const through = m => fits(m) && (!$('channel').value || ($('channel').value === 'LinkedIn' ? m.source === 'LinkedIn' : (m.source === 'Naukri' ? 'Naukri' : 'Others') === $('channel').value));
   const picked = () => data.apps.filter(a => fits(a) && (!$('channel').value || a.channel === $('channel').value) && (!$('by').value || a.sent_by === $('by').value));
@@ -59,8 +61,8 @@
   const inside = (x, a, b) => x >= a && x <= b;
   const sumDaily = (a, b) => dailyOn().reduce((t, r) => t + (inside(r.applied_on, a, b) ? r.count : 0), 0);
   function statusOf(a, d) {
-    for (const [e, l] of [['rejected', 'Not selected'], ['shortlisted', 'Shortlisted']]) if (has(a, e, d)) return [l, a.ev[e]];
-    if (contacted(a, d)) return ['Contacted', [a.ev.contact_viewed, a.ev.emailed].filter(x => x && x <= d).sort()[0]];
+    for (const [e, l] of [['rejected', 'Not selected'], ['interviewed', 'Interviewed'], ['shortlisted', 'Shortlisted']]) if (has(a, e, d)) return [l, a.ev[e]];
+    if (contacted(a, d)) return ['Contacted', [a.ev.contact_viewed, a.ev.emailed, a.ev.interviewed].filter(x => x && x <= d).sort()[0]];
     if (has(a, 'resume_viewed', d)) return ['Resume viewed', a.ev.resume_viewed];
     if (has(a, 'viewed', d)) return ['Viewed', a.ev.viewed];
     return [a.tracked ? 'No activity yet' : 'Sent, not tracked', null];
@@ -73,7 +75,7 @@
   // Interviews: a round that was not moved counts as attended. No offer 30 days after the last round counts as a no.
   const WAIT = 30, roundName = r => r.round_no ? 'round ' + r.round_no : r.label.toLowerCase();
   function interviewsOn(d) {
-    return $('fit').value === 'no' ? [] : data.ints.map(i => {
+    return $('fit').value === 'no' ? [] : data.ints.filter(i => (!$('channel').value || i.channel === $('channel').value) && (!$('by').value || i.sent_by === $('by').value)).map(i => {
       const seen = i.rounds.filter(r => r.invited_on <= d), went = seen.filter(r => r.attended && r.held_on <= d), next = seen.find(r => r.attended && r.held_on > d), end = went[went.length - 1];
       let st, cls, why = i.note;
       if (i.offered_on && i.offered_on <= d) [st, cls, why] = ['Offer', 'good', day(i.offered_on)];
@@ -147,8 +149,8 @@
     tile('green', 'Shortlisted', rate(T, (a, x) => has(a, 'shortlisted', x)), rate(TA, (a, x) => has(a, 'shortlisted', x)), true, of((a, x) => has(a, 'shortlisted', x)));
     tile('pink', 'Recruiters reached out', mNow.length, msgs.length * len / allDays, false, num(mNow.filter(m => m.kind === 'Email').length) + ' emails and messages, ' + num(mNow.filter(m => m.kind !== 'Email').length) + ' Naukri invites');
     tile('pink', 'You replied', rr(needNow), rr(need), true, num(needNow.filter(done).length) + ' of ' + num(needNow.length) + ($('fit').value ? '' : ' relevant') + ' recruiter messages, from Gmail');
-    const ints = interviewsOn(d), went = ints.flatMap(i => i.went.map(r => ({ ...r, co: i.company }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
-    tile('green', 'Interview rounds attended', wNow.length, went.length * len / allDays, false, (wNow.length ? 'With ' + num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies') : 'None in these dates') + ($('channel').value || $('by').value ? '. Interviews are not split by this filter' : ''));
+    const ints = interviewsOn(d), went = ints.flatMap(i => i.went.map(r => ({ ...r, co: i.company, ch: i.channel }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
+    tile('green', 'Interview rounds attended', wNow.length, went.length * len / allDays, false, (wNow.length ? 'With ' + num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies') + '. Rounds: ' + Object.keys(LABEL).map(c => [c, wNow.filter(r => r.ch === c).length]).filter(x => x[1]).map(x => num(x[1]) + ' ' + LABEL[x[0]]).join(', ') : 'None in these dates'));
     tile('blue', 'Not selected', rate(E, (a, x) => has(a, 'rejected', x)), rate(EA, (a, x) => has(a, 'rejected', x)), true, E.length ? num(count(E)((a, x) => has(a, 'rejected', x))) + ' of ' + num(E.length) + ' applications' : of(viewed), true);
 
     // good news first: the best true facts for these dates
@@ -157,7 +159,7 @@
     $('hero-title').textContent = mNow.length ? 'Recruiters reached out to you ' + (mNow.length === 1 ? 'once' : num(mNow.length) + ' times') + (len === 1 ? ' on this day' : '') : wins.length ? 'Every application is moving you forward' : 'Your progress will show up here';
     $('wins').replaceChildren(...wins.map(([n, l]) => { const e = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = num(n); t.textContent = l(n); e.append(b, t); return e; }));
 
-    for (const i of ['c2', 'c3', 'c5']) $(i).closest('.card').hidden = !T.length;   // these need recruiter activity, known from trackedFrom
+    for (const i of ['c2', 'c3']) $(i).closest('.card').hidden = !T.length;   // these need recruiter activity, known from trackedFrom
     // applications over time
     const auto = autoGrain(len), g = S.grain || auto, keys = keysFor(from, d, g), at = new Map(keys.map((k, i) => [k, i])), zero = () => keys.map(() => 0), nk = zero(), cl = zero(), dr = zero(), nd = zero(), lk = zero();
     for (const a of now) (a.channel === 'LinkedIn' ? lk : a.channel === 'Others' ? dr : a.channel === 'Naukri Direct' ? nd : a.sent_by === 'Claude' ? cl : nk)[at.get(bucket(a.applied_on, g))]++;
@@ -175,7 +177,7 @@
 
     // funnel
     $('c3-note').textContent = T.length ? 'Naukri Easy Apply applications sent ' + (from < trackedFrom ? 'from ' + day(trackedFrom) + ' on.' : 'in these dates.') : 'No tracked Naukri applications in these dates.';
-    bars('c3', T.length ? [['Sent', () => true], ['Viewed', viewed], ['Resume viewed', (a, x) => has(a, 'resume_viewed', x)], ['Contact details opened', (a, x) => has(a, 'contact_viewed', x)], ['Shortlisted', (a, x) => has(a, 'shortlisted', x)], ['Contacted by email', (a, x) => has(a, 'emailed', x)]].map(([l, fn]) => [l, count(T)(fn)]) : [], T.length);
+    bars('c3', T.length ? [['Sent', () => true], ['Viewed', viewed], ['Resume viewed', (a, x) => has(a, 'resume_viewed', x)], ['Contact details opened', (a, x) => has(a, 'contact_viewed', x)], ['Shortlisted', (a, x) => has(a, 'shortlisted', x)], ['Contacted by email', (a, x) => has(a, 'emailed', x)], ['Interviewed', (a, x) => has(a, 'interviewed', x)]].map(([l, fn]) => [l, count(T)(fn)]) : [], T.length);
 
     // recruiters per month
     const mk = keysFor(from, d, auto), cnt = f => mk.map(k => mNow.filter(m => f(m) && bucket(m.received_on, auto) === k).length);
@@ -193,9 +195,14 @@
     bars('c7', [...ends].sort((a, b) => rank(a[0]) - rank(b[0])), intNow.length);
 
     // comparison
-    const rows = [['A recruiter invited you', T.filter(a => a.invited)], ['You found the job', T.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', T.filter(a => !a.invited && a.sent_by === 'Claude')], ['Relevant jobs', T.filter(a => a.relevant)], ['Not relevant jobs', T.filter(a => !a.relevant)]].filter(r => r[1].length);
-    $('c5-note').textContent = 'Sent in these dates. Claude\'s applications started on 29 Dec 2026, so give them time before comparing.';
-    table('c5', rows, ([l, r]) => [[l, 'w'], [num(r.length), 'n'], [pct(rate(r, viewed)), 'n'], [pct(rate(r, contacted)), 'n'], [pct(rate(r, (a, x) => has(a, 'shortlisted', x))), 'n']], 'No tracked applications in these dates.');
+    // an interview belongs to the date you applied, or to its first invite when that date is not known
+    const led = ints.filter(i => i.went.length && inRange(i.applied_on || i.seen[0].invited_on)), rowOf = (l, list, n, got, sub) => ({ l, list, n, got, sub });
+    const chan = Object.keys(LABEL).map(c => { const list = now.filter(a => a.channel === c); return rowOf(LABEL[c], c === 'Naukri' ? T : list, list.length + (c === 'Naukri' ? sent - now.length : 0), led.filter(i => i.channel === c).length, c); }).filter(r => r.n || r.got);
+    const kinds = [['A recruiter invited you', T.filter(a => a.invited)], ['You found the job', T.filter(a => !a.invited && a.sent_by === 'You')], ['Claude found the job', T.filter(a => !a.invited && a.sent_by === 'Claude')], ['Relevant jobs', T.filter(a => a.relevant)], ['Not relevant jobs', T.filter(a => !a.relevant)]].filter(r => r[1].length).map(([l, x]) => rowOf(l, x, x.length, count(x)((a, y) => has(a, 'interviewed', y))));
+    $('c5-note').textContent = 'Applications sent in these dates. Interviewed counts the applications that led to an interview you attended, whenever it took place.' + (T.length && from < trackedFrom ? ' Naukri views, contacts and shortlists are known from ' + day(trackedFrom) + ' on.' : '') + (kinds.some(r => r.l.startsWith('Claude')) ? ' Claude\'s applications started on 29 Dec 2026, so give them time before comparing.' : '');
+    const share = (r, f, ok) => ok && r.list.length ? pct(rate(r.list, f)) : '—', cells5 = r => [[r.l, 'w'], [num(r.n), 'n'], [share(r, viewed, !r.sub || r.sub === 'Naukri' || r.sub === 'LinkedIn'), 'n'], [share(r, contacted, true), 'n'], [share(r, (a, x) => has(a, 'shortlisted', x), !r.sub || r.sub === 'Naukri'), 'n'], [r.got ? num(r.got) + (r.n ? ' (' + (100 * r.got / r.n < .1 ? 'under 0.1%' : pct(100 * r.got / r.n)) + ')' : '') : '0', 'n']];
+    table('c5', chan, cells5, 'No applications in these dates.');
+    $('c5b').closest('.scroll').hidden = !kinds.length; table('c5b', kinds, cells5, '');
   }
 
   // ---- page 2
@@ -211,7 +218,7 @@
     table('ints', ints, i => {
       const l = document.createElement('div');
       i.seen.forEach((r, n) => { if (n) l.append(document.createElement('br')); l.append((r.round_no ? r.round_no + '. ' : '') + r.label + ', ' + day(r.held_on) + (r.attended ? '' : ' (not attended)')); if (r.moved_from) { const s = document.createElement('small'); s.textContent = ' moved from ' + short(r.moved_from); l.append(s); } });
-      return [[i.company, 'w'], [i.role, 'w'], [l, 'w'], [num(i.went.length), 'n'], [i.end ? day(i.end.held_on) : '—', 'd'], [two(tag(i.st, i.cls), i.why), 'w']];
+      return [[i.company, 'w'], [i.role, 'w'], [two(LABEL[i.channel], i.applied_on ? 'Applied ' + day(i.applied_on) : i.via), 'w'], [l, 'w'], [num(i.went.length), 'n'], [i.end ? day(i.end.held_on) : '—', 'd'], [two(tag(i.st, i.cls), i.why), 'w']];
     }, 'No interviews in these dates.');
 
     const open = s => s === 'Not replied', q = $('msg-search').value.trim().toLowerCase(), want = $('msg-status').value, kind = $('msg-kind').value;
@@ -232,10 +239,10 @@
       .filter(a => (!as || a.st === as) && (!aq || [a.company, a.role, a.location].join(' ').toLowerCase().includes(aq))).reverse();
     const hiddenDaily = sumDaily(S.from, d);
     $('apps-note').textContent = num(list.length) + ' in these dates.' + (hiddenDaily ? ' Naukri no longer lists the ' + num(hiddenDaily) + ' jobs you applied to in these dates before ' + day(trackedFrom) + ', so only their daily counts are kept.' : '') + ' Naukri-Company, LinkedIn and Others applications show a status only when an email arrives.';
-    table('apps', cut('apps-more', list, 'apps', 200), a => [[a.company, 'w'], [roleCell(a), 'w'], [a.location, 'w'], [day(a.applied_on), 'd'], [a.channel === 'Naukri' ? (a.invited ? 'Naukri Easy Apply, invited' : 'Naukri Easy Apply') : a.channel === 'Others' ? 'Others: ' + a.source.toLowerCase() : a.channel === 'LinkedIn' ? 'LinkedIn Easy Apply' : 'Naukri-Company', 'w'], [a.sent_by], [tag(a.st, ['Shortlisted', 'Contacted', 'Resume viewed', 'Viewed'].includes(a.st) ? 'good' : a.st === 'Not selected' ? 'bad' : 'none')], [a.since ? day(a.since) : '—', 'd'], [num(a.applicants), 'n'], [num(a.opened), 'n']], 'No applications match.');
+    table('apps', cut('apps-more', list, 'apps', 200), a => [[a.company, 'w'], [roleCell(a), 'w'], [a.location, 'w'], [day(a.applied_on), 'd'], [a.channel === 'Naukri' ? (a.invited ? 'Naukri Easy Apply, invited' : 'Naukri Easy Apply') : a.channel === 'Others' ? 'Others: ' + a.source.toLowerCase() : a.channel === 'LinkedIn' ? 'LinkedIn Easy Apply' : 'Naukri-Company', 'w'], [a.sent_by], [tag(a.st, ['Interviewed', 'Shortlisted', 'Contacted', 'Resume viewed', 'Viewed'].includes(a.st) ? 'good' : a.st === 'Not selected' ? 'bad' : 'none')], [a.since ? day(a.since) : '—', 'd'], [num(a.applicants), 'n'], [num(a.opened), 'n']], 'No applications match.');
 
     const D = new Map(), at = x => D.get(x) || D.set(x, { n: 0, nd: 0, l: 0, x: 0, v: 0, c: 0, r: 0, m: 0 }).get(x), put = (x, k, n = 1) => { if (x && inRange(x)) at(x)[k] += n; };
-    for (const a of picked()) { put(a.applied_on, { Others: 'x', 'Naukri Direct': 'nd', LinkedIn: 'l' }[a.channel] || 'n'); put(a.ev.viewed, 'v'); put([a.ev.contact_viewed, a.ev.emailed].filter(Boolean).sort()[0], 'c'); put(a.ev.rejected, 'r'); }
+    for (const a of picked()) { put(a.applied_on, { Others: 'x', 'Naukri Direct': 'nd', LinkedIn: 'l' }[a.channel] || 'n'); put(a.ev.viewed, 'v'); put([a.ev.contact_viewed, a.ev.emailed, a.ev.interviewed].filter(Boolean).sort()[0], 'c'); put(a.ev.rejected, 'r'); }
     for (const r of dailyOn()) put(r.applied_on, 'n', r.count); for (const m of data.messages) if (through(m)) put(m.received_on, 'm');
     table('days', cut('days-more', [...D.keys()].sort().reverse(), 'days', 60), x => { const r = D.get(x); return [[button(day(x), () => go(x)), 'd'], [num(r.n), 'n'], [num(r.nd), 'n'], [num(r.l), 'n'], [num(r.x), 'n'], [num(r.v), 'n'], [num(r.c), 'n'], [num(r.r), 'n'], [num(r.m), 'n']]; }, 'No activity in these dates.');
   }
