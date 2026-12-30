@@ -148,18 +148,18 @@
     };
     const direct = ['Others', 'Naukri Direct', 'LinkedIn', 'Referred'].includes($('channel').value), E = direct ? now : T, EA = direct ? apps : TA; // direct applications only show email replies
     const of = f => !T.length && !direct && sent ? 'Not known for jobs sent before ' + day(trackedFrom) : num(count(T)(f)) + ' of ' + num(T.length) + (direct ? ' tracked' : ' applications');
-    // compact tiles: icon, big number, change, 12-month line, a bar split by channel and one row per channel
+    // compact tiles: icon, big number, change, line for the selected dates, a bar split by channel and one row per channel
     const el = (t, cls, text) => { const e = document.createElement(t); e.className = cls; if (text != null) e.textContent = text; return e; };
     const mark = (x, text) => el('span', 'pill' + (x > 0 ? ' pos' : x < 0 ? ' neg' : ''), (x > 0 ? '▲ ' : x < 0 ? '▼ ' : '') + text), pts = x => mark(x, Math.abs(x) + ' pts'), whole0 = v => v > 0 && v < .5 ? '<1%' : Math.round(v) + '%';
     const svg = (cls, view, label, shapes) => { const NS = 'http://www.w3.org/2000/svg', g = document.createElementNS(NS, 'svg'); g.setAttribute('viewBox', view); g.setAttribute('class', cls); if (label) { g.setAttribute('role', 'img'); g.setAttribute('aria-label', label); const t = document.createElementNS(NS, 'title'); t.textContent = label; g.append(t); } else g.setAttribute('aria-hidden', 'true'); for (const [tag, at] of shapes) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); g.append(e); } return g; };
     const ICON = { send: [['path', { d: 'M10 14 21 3M21 3l-6.5 18a.55.55 0 0 1-1 0L10 14l-7-3.500a.55.55 0 0 1 0-1Z' }]], eye: [['path', { d: 'M2.500 12C5 7.500 8.200 5.300 12 5.300s7 2.200 9.500 6.700c-2.500 4.500-5.700 6.700-9.500 6.700S5 16.500 2.500 12Z' }], ['circle', { cx: 12, cy: 12, r: 2.8 }]] };
-    let m0 = bucket(d, 'month'); for (let i = 0; i < 11; i++) m0 = bucket(add(m0, -1), 'month'); if (m0 < first) m0 = bucket(first, 'month');
+    const lineBy = len <= 31 ? 'day' : len <= 183 ? 'week' : 'month';   // the small lines cover the selected dates
     const spark = (rows, what) => {   // rows: [date, count]
-      const mk = keysFor(m0, d, 'month'), mv = mk.map(() => 0), mi = new Map(mk.map((k, i) => [k, i])); for (const [x, k] of rows) if (x >= m0 && x <= d) mv[mi.get(bucket(x, 'month'))] += k;
+      const mk = keysFor(from, d, lineBy), mv = mk.map(() => 0), mi = new Map(mk.map((k, i) => [k, i])); for (const [x, k] of rows) if (x >= from && x <= d) mv[mi.get(bucket(x, lineBy))] += k;
       const max = Math.max(...mv); if (mk.length < 2 || !max) return '';
       const P = mv.map((v, i) => [5 + i * 90 / (mk.length - 1), 33 - 27 * v / max]), e = P[P.length - 1]; let p = 'M' + P[0].join(' ');
       for (let i = 1; i < P.length; i++) { const m = (P[i - 1][0] + P[i][0]) / 2; p += 'C' + [m, P[i - 1][1], m, P[i][1], ...P[i]].join(' '); }
-      return svg('spark', '0 0 100 38', what + ' per month: ' + mk.map((k, i) => short(k, 'month') + ' ' + num(mv[i])).join(', '), [['path', { d: p + 'L95 36L5 36Z', class: 'area' }], ['path', { d: p, class: 'line' }], ['circle', { cx: e[0], cy: e[1], r: 2.8 }]]);
+      return svg('spark', '0 0 100 38', what + ' per ' + lineBy + ': ' + mk.map((k, i) => short(k, lineBy) + ' ' + num(mv[i])).join(', '), [['path', { d: p + 'L95 36L5 36Z', class: 'area' }], ['path', { d: p, class: 'line' }], ['circle', { cx: e[0], cy: e[1], r: 2.8 }]]);
     };
     const CH = [['Naukri', 'Naukri', 1], ['LinkedIn', 'LinkedIn', 5], ['Naukri Direct', 'N-Comp', 4], ['Referred', 'Ref', 6], ['Others', 'Others', 2]].map(([ch, name, k]) => ({ ch, name, color: 'var(--s' + k + ')' }));
     const compact = ({ color, name, icon, big, pill, tip, line, chip, chipTip, rows }) => {   // rows: {name, color, n, cells, tip}
