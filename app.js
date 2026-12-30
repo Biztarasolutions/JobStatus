@@ -169,19 +169,19 @@
       compact({ ...o, big: num(total), pill: whole ? null : pill, tip: tip.slice(2), line: spark(events, what), rows: rows.filter(p => p.all).map(p => { const [g, t] = grow(p.n, p.all); return { ...p, tip: (p.full || p.name) + ': ' + num(p.n) + t, cells: [el('span', 'v', num(p.n)), whole ? '' : g] }; }) });
     };
     // a rate for the applications sent in these dates, beside the number of times it happened in these dates
-    const rateTile = ({ f, list, all, seenIn = all, word, inv, why = {}, ...o }) => {
-      const on = a => Object.values(a.ev).sort().find(x => f(a, x)), seen = seenIn.map(a => [on(a), a.channel]).filter(x => x[0] && x[0] <= d), inD = seen.filter(x => x[0] >= from), r = rate(list, f), b = rate(all, f), words = n => num(n) + ' ' + word + (n === 1 ? '' : 's');
+    const rateTile = ({ f, list, all, word, inv, note = {}, ...o }) => {
+      const on = a => Object.values(a.ev).sort().find(x => f(a, x)), seen = all.map(a => [on(a), a.channel]).filter(x => x[0] && x[0] <= d), inD = seen.filter(x => x[0] >= from), r = rate(list, f), b = rate(all, f), words = n => num(n) + ' ' + word + (n === 1 ? '' : 's');
       compact({ ...o, big: r == null ? '—' : whole0(r), pill: whole || r == null || b == null ? null : pts(Math.round(r - b), inv), tip: r == null ? '' : 'Actual ' + pct(r) + ', average ' + pct(b), line: spark(seen.map(x => [x[0], 1]), word[0].toUpperCase() + word.slice(1) + 's'), chip: all.length || seen.length ? words(inD.length) : '', chipTip: words(inD.length) + ' in these dates, also of older applications',
-        rows: CH.map(p => ({ ...p, L: list.filter(a => a.channel === p.ch), A: all.filter(a => a.channel === p.ch), n: inD.filter(x => x[1] === p.ch).length })).filter(p => p.A.length || seenIn.some(a => a.channel === p.ch)).map(p => { const a = rate(p.L, f), z = rate(p.A, f);
-          return { ...p, tip: LABEL[p.ch] + ': ' + words(p.n) + ' in these dates. ' + (a == null ? why[p.ch] || 'No applications sent in these dates with known details.' : num(count(p.L)(f)) + ' of ' + num(p.L.length) + ' sent in these dates, ' + pct(a) + (whole ? '' : '. Average ' + pct(z))), cells: [el('span', 'n', num(p.n)), el('span', 'v', a == null ? '—' : whole0(a)), whole ? '' : a == null || z == null ? el('span', '') : pts(Math.round(a - z), inv)] }; }) });
+        rows: CH.map(p => ({ ...p, L: list.filter(a => a.channel === p.ch), A: all.filter(a => a.channel === p.ch), n: inD.filter(x => x[1] === p.ch).length })).filter(p => p.A.length).map(p => { const a = rate(p.L, f), z = rate(p.A, f);
+          return { ...p, tip: LABEL[p.ch] + ': ' + words(p.n) + ' in these dates. ' + (a == null ? 'No applications sent in these dates' : num(count(p.L)(f)) + ' of ' + num(p.L.length) + ' sent in these dates, ' + pct(a) + (whole ? '' : '. Average ' + pct(z))) + (note[p.ch] || ''), cells: [el('span', 'n', num(p.n)), el('span', 'v', a == null ? '—' : whole0(a)), whole ? '' : a == null || z == null ? el('span', '') : pts(Math.round(a - z), inv)] }; }) });
     };
     const nCh = (l, ch, a) => l.filter(x => x.channel === ch).length + (ch === 'Naukri' ? sumDaily(a, d) : 0);
     countTile({ color: 'blue', name: 'Applications sent', icon: 'send', what: 'Sent', total: sent, all: sentAll, days: appSpan, events: [...apps.map(a => [a.applied_on, 1]), ...dailyOn().map(x => [x.applied_on, x.count])], rows: CH.map(p => ({ ...p, full: LABEL[p.ch], n: nCh(now, p.ch, from), all: nCh(apps, p.ch, first) })) });
     // LinkedIn emails you when a company views the application. Its weekly email also listed resume downloads, until LI_RESUME_TO.
     const isLi = a => a.channel === 'LinkedIn', isRef = a => a.channel === 'Referred', withLi = a => a.tracked || isLi(a) || isRef(a), VT = now.filter(withLi), VA = apps.filter(withLi);
-    const RL = now.filter(a => isLi(a) && a.applied_on <= LI_RESUME_TO), RT = [...T, ...RL], RA = apps.filter(a => a.tracked || RL.length && isLi(a) && a.applied_on <= LI_RESUME_TO);
+    const isRes = a => a.tracked || isLi(a);
     rateTile({ color: 'sun', name: 'Viewed by recruiter', icon: 'eye', f: viewed, list: VT, all: VA, word: 'view' });
-    rateTile({ color: 'sun', name: 'Resume viewed', icon: 'file', f: resume, list: RT, all: RA, seenIn: apps.filter(a => a.tracked || isLi(a)), word: 'view', why: { LinkedIn: 'LinkedIn stopped emailing this after ' + day(LI_RESUME_TO) + '.' } });
+    rateTile({ color: 'sun', name: 'Resume viewed', icon: 'file', f: resume, list: now.filter(isRes), all: apps.filter(isRes), word: 'view', note: { LinkedIn: d > LI_RESUME_TO ? '. LinkedIn stopped emailing resume downloads after ' + day(LI_RESUME_TO) : '' } });
     rateTile({ color: 'green', name: 'Contacted you', icon: 'chat', f: contacted, list: now, all: apps, word: 'contact' });
     rateTile({ color: 'green', name: 'Shortlisted', icon: 'star', f: (a, x) => has(a, 'shortlisted', x), list: T, all: TA, word: 'shortlist' });
     const ints = interviews(), went = ints.flatMap(i => i.went.filter(r => r.held_on <= d).map(r => ({ ...r, co: i.company, ch: i.channel }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
