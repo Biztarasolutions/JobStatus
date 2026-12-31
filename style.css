@@ -60,3 +60,4 @@ tr.sel td{background:var(--sel)}td button,td a{padding:0;min-height:0;border:0;b
 .target td{border-bottom:0;padding-bottom:4px}.target .top1 td{border-top:1px solid var(--line)}.target tbody tr:first-child td{border-top:0}.target td.co{min-width:180px}.who small,.under{display:block}.who b,.b{font-weight:650}
 #target-said:empty{display:none}#target-said{margin-top:10px}#target-said button{border:0;background:none;color:var(--accent);font-weight:650;text-decoration:underline;padding:0 4px;min-height:0}
 td.rm{width:34px;text-align:right}td .x{font-size:20px;line-height:1;color:var(--muted);text-decoration:none;padding:4px 8px;font-weight:400}td .x:hover{color:var(--bad)}
+#apps .w{min-width:104px}#apps td{padding-right:12px}

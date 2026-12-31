@@ -17,7 +17,8 @@ alter table public.job_applications
   add column if not exists source  text not null default 'Naukri',   -- where it was sent
   add column if not exists invited boolean not null default false,   -- a recruiter invited you first
   add column if not exists tracked boolean not null default true,    -- recruiter activity is visible
-  add column if not exists relevant boolean not null default true;   -- the job fits your profile
+  add column if not exists relevant boolean not null default true,   -- the job fits your profile
+  add column if not exists budget   text;                            -- salary range shown in the job post, empty when not shown
 
 -- Dated steps: viewed, resume_viewed, contact_viewed, emailed, shortlisted, rejected
 create table if not exists public.application_events (
@@ -183,7 +184,8 @@ drop table if exists public.message_marks;   -- from an earlier version
 create table if not exists private.sync_inbox (id int primary key, payload text not null);
 
 -- Saves one day's results. Every key except "date" is optional.
---   applications: [{id, applied_on?, company, role, location, round?, posted?, channel?, source?, invited?, tracked?, sent_by?, relevant?}]
+--   applications: [{id, applied_on?, company, role, location, round?, posted?, channel?, source?, invited?, tracked?, sent_by?, relevant?, budget?}]
+--   budgets:      [{id, budget}]  salary ranges for applications that are already saved
 --   events:       [{id, event, on}]
 --   daily:        [{on, count}]
 --   messages:     [{id, on, kind, sender, company, subject, topic, needs_reply, replied_on?, followed_up_on?, application_id?, relevant?, source?}]
@@ -199,13 +201,16 @@ declare d date := (p->>'date')::date;
 begin
   if d is null then raise exception 'date is required'; end if;
 
-  insert into public.job_applications (id, applied_on, round, company, role, location, posted, channel, source, invited, tracked, sent_by, relevant)
+  insert into public.job_applications (id, applied_on, round, company, role, location, posted, channel, source, invited, tracked, sent_by, relevant, budget)
   select x.id, coalesce(x.applied_on, d), x.round, x.company, x.role, x.location, x.posted, coalesce(x.channel, 'Naukri'),
-    coalesce(x.source, x.channel, 'Naukri'), coalesce(x.invited, false), coalesce(x.tracked, coalesce(x.channel, 'Naukri') = 'Naukri'), coalesce(x.sent_by, 'Claude'), coalesce(x.relevant, true)
-  from jsonb_to_recordset(coalesce(p->'applications', '[]')) as x(id text, applied_on date, round int, company text, role text, location text, posted text, channel text, source text, invited boolean, tracked boolean, sent_by text, relevant boolean)
+    coalesce(x.source, x.channel, 'Naukri'), coalesce(x.invited, false), coalesce(x.tracked, coalesce(x.channel, 'Naukri') = 'Naukri'), coalesce(x.sent_by, 'Claude'), coalesce(x.relevant, true), x.budget
+  from jsonb_to_recordset(coalesce(p->'applications', '[]')) as x(id text, applied_on date, round int, company text, role text, location text, posted text, channel text, source text, invited boolean, tracked boolean, sent_by text, relevant boolean, budget text)
   on conflict (id) do update set applied_on = excluded.applied_on, round = coalesce(excluded.round, public.job_applications.round), company = excluded.company,
     role = excluded.role, location = excluded.location, posted = coalesce(excluded.posted, public.job_applications.posted),
-    channel = excluded.channel, source = excluded.source, invited = excluded.invited, tracked = excluded.tracked, sent_by = excluded.sent_by, relevant = excluded.relevant;
+    channel = excluded.channel, source = excluded.source, invited = excluded.invited, tracked = excluded.tracked, sent_by = excluded.sent_by, relevant = excluded.relevant, budget = coalesce(excluded.budget, public.job_applications.budget);
+
+  update public.job_applications a set budget = x.budget
+  from jsonb_to_recordset(coalesce(p->'budgets', '[]')) as x(id text, budget text) where a.id = x.id;
 
   insert into public.application_events (application_id, event, event_date)
   select x.id, x.event, coalesce(x."on", d)
