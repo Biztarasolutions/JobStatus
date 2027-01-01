@@ -147,10 +147,10 @@
       return svg('spark', '0 0 100 38', what + ' per ' + lineBy + ': ' + mk.map((k, i) => short(k, lineBy) + ' ' + num(mv[i])).join(', '), [['path', { d: p + 'L95 36L5 36Z', class: 'area' }], ['path', { d: p, class: 'line' }], ['circle', { cx: e[0], cy: e[1], r: 2.8 }]]);
     };
     const CH = [['Naukri', 'Naukri', 1], ['LinkedIn', 'LinkedIn', 5], ['Naukri Direct', 'N-Comp', 4], ['Referred', 'Ref', 6], ['Others', 'Others', 2]].map(([ch, name, k]) => ({ ch, name, color: 'var(--s' + k + ')' }));
-    const compact = ({ color, name, icon, big, pill, tip, line, chip, chipTip, rows }) => {   // rows: {name, color, n, cells, tip}
+    const compact = ({ color, name, icon, big, side, sideTip, pill, tip, line, chip, chipTip, chipPill, rows }) => {   // rows: {name, color, n, cells, tip}
       const c = el('div', 'card compact t-' + color), p = el('p', ''), i = el('span', 'icon'), top = el('div', 'top'); i.append(svg('', '0 0 24 24', '', ICON[icon])); p.append(i, name);
-      if (chip) { const x = el('span', 'chip', chip); x.title = chipTip; p.append(x); }
-      top.append(el('b', '', big), pill || '', line || ''); if (pill) pill.title = tip; c.append(p, top);
+      if (chip) { const x = el('span', 'chip', chip); x.title = chipTip; if (chipPill) x.append(' ', chipPill); p.append(x); }
+      top.append(el('b', '', big), side ? Object.assign(el('small', 'side', side), { title: sideTip }) : '', pill || '', line || ''); if (pill) pill.title = tip; c.append(p, top);
       if (rows.length > 1 || rows.length && !$('channel').value) {
         const bar = el('div', 'split'), list = el('div', 'shares' + (whole ? ' plain' : ''));
         for (const r of rows) { const e = el('div', 'row'), dot = el('i', ''); e.title = r.tip; dot.style.background = r.color; e.append(dot, el('span', 'l', r.name), ...r.cells); list.append(e); if (r.n) { const seg = el('i', ''); seg.style.cssText = 'flex:' + r.n + ' 1 0;background:' + r.color; seg.title = r.tip; bar.append(seg); } }
@@ -159,9 +159,9 @@
       box.append(c);
     };
     // a count with its change in % against the average. rows: [{name, color, n, all, full}], days: how many days the history covers
-    const countTile = ({ rows, events, what, total, all, days, ...o }) => {
+    const countTile = ({ rows, events, what, total, all, days, cell, chipCount, ...o }) => {
       const grow = (n, a) => { const b = a * len / days, x = !n && b < .5 ? 0 : b ? Math.round(100 * (n / b - 1)) : 0; return [mark(x, num(Math.abs(x)) + '%'), whole ? '' : '. Average ' + one(b) + per]; }, [pill, tip] = grow(total, all);
-      compact({ ...o, big: num(total), pill: whole ? null : pill, tip: tip.slice(2), line: spark(events, what), rows: rows.filter(p => p.all).map(p => { const [g, t] = grow(p.n, p.all); return { ...p, tip: (p.full || p.name) + ': ' + num(p.n) + t, cells: [el('span', 'v', num(p.n)), whole ? '' : g] }; }) });
+      compact({ ...o, chipPill: whole || !chipCount ? null : grow(...chipCount)[0], big: num(total), pill: whole ? null : pill, tip: tip.slice(2), line: spark(events, what), rows: rows.filter(p => p.all).map(p => { const [g, t] = grow(p.n, p.all); return { ...p, tip: (p.full || p.name) + ': ' + num(p.n) + t, cells: [cell ? cell(p) : el('span', 'v', num(p.n)), whole ? '' : g] }; }) });
     };
     // one rule everywhere: of the applications sent in these dates, how many were viewed, contacted and so on, with their latest result. The dates only decide which applications are included
     const rateTile = ({ f, list, all, word, inv, note = {}, ...o }) => {
@@ -180,7 +180,8 @@
     rateTile({ color: 'green', name: 'Contacted you', icon: 'chat', f: contacted, list: now, all: apps, word: 'Contacted' });
     rateTile({ color: 'green', name: 'Shortlisted', icon: 'star', f: (a, x) => has(a, 'shortlisted', x), list: T, all: TA, word: 'Shortlisted' });
     const ints = interviews(), went = ints.flatMap(i => i.went.filter(r => r.held_on <= d).map(r => ({ ...r, co: i.company, ch: i.channel }))), wNow = went.filter(r => r.held_on >= from), firms = l => new Set(l.map(r => r.co)).size;
-    countTile({ color: 'green', name: 'Interview rounds', icon: 'date', what: 'Rounds', total: wNow.length, all: went.length, days: allDays, events: went.map(r => [r.held_on, 1]), chip: num(firms(wNow)) + (firms(wNow) === 1 ? ' company' : ' companies'), chipTip: 'Companies you had these rounds with', rows: CH.map(p => ({ ...p, full: LABEL[p.ch], n: wNow.filter(r => r.ch === p.ch).length, all: went.filter(r => r.ch === p.ch).length })) });
+    const ofSent = n => sent ? '(' + one(100 * n / sent) + '%)' : '';   // against the applications sent in these dates
+    countTile({ chipCount: [firms(wNow), firms(went)], side: ofSent(wNow.length), sideTip: 'Rounds as a share of the ' + num(sent) + ' applications sent in these dates', cell: p => { const k = nCh(now, p.ch, from), e = el('span', 'v', num(p.n) + ' '); if (k) e.append(el('small', '', '(' + one(100 * p.n / k) + '%)')); return e; }, color: 'green', name: 'Interview rounds', icon: 'date', what: 'Rounds', total: wNow.length, all: went.length, days: allDays, events: went.map(r => [r.held_on, 1]), chip: num(firms(wNow)) + (firms(wNow) === 1 ? ' company ' : ' companies ') + ofSent(firms(wNow)), chipTip: 'Companies you had these rounds with, and their share of the applications sent in these dates', rows: CH.map(p => ({ ...p, full: LABEL[p.ch], n: wNow.filter(r => r.ch === p.ch).length, all: went.filter(r => r.ch === p.ch).length })) });
     const FROM = [['Invites', 'Naukri invites', 1, m => m.kind === 'Naukri invite'], ['Naukri', 'Naukri emails', 4, m => m.kind === 'Email' && m.source === 'Naukri'], ['Ref', 'Referrals', 6, m => msgChannel(m) === 'Referred'], ['Others', 'Other emails and LinkedIn messages', 2, m => msgChannel(m) === 'Others']].map(([name, full, k, f]) => ({ name, full, f, color: 'var(--s' + k + ')' }));
     countTile({ color: 'pink', name: 'Recruiters reached out', icon: 'mail', what: 'Messages and invites', total: mNow.length, all: msgs.length, days: allDays, events: msgs.map(m => [m.received_on, 1]), rows: FROM.map(p => ({ ...p, n: mNow.filter(p.f).length, all: msgs.filter(p.f).length })) });
     {
