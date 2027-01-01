@@ -202,14 +202,16 @@
     const year = apps.filter(a => a.applied_on >= ys), yearText = (span(ys, d) > 334 ? 'The 12 months to ' + day(d) : 'From ' + day(first) + ', when your data starts, to ' + day(d)) + '. ';
     // applications over time
     const g = S.grain, cs = g === 'day' ? [add(d, -29), first].sort()[1] : ys, trend = year.filter(a => a.applied_on >= cs), trendText = g === 'day' ? 'The ' + num(span(cs, d)) + ' days to ' + day(d) + '. ' : yearText;   // daily bars cover 30 days
-    const keys = keysFor(cs, d, g), at = new Map(keys.map((k, i) => [k, i])), zero = () => keys.map(() => 0), nk = zero(), cl = zero(), dr = zero(), nd = zero(), lk = zero(), rf = zero();
-    for (const a of trend) (a.channel === 'LinkedIn' ? lk : a.channel === 'Referred' ? rf : a.channel === 'Others' ? dr : a.channel === 'Naukri Direct' ? nd : a.sent_by === 'Claude' ? cl : nk)[at.get(bucket(a.applied_on, g))]++;
-    for (const x of dailyOn()) if (x.applied_on >= cs && x.applied_on <= d) nk[at.get(bucket(x.applied_on, g))] += x.count;
-    const s1 = [{ name: 'Naukri Easy Apply, sent by you', color: 'var(--s1)', values: nk }, { name: 'Naukri Easy Apply, sent by Claude', color: 'var(--s3)', values: cl }, { name: 'Naukri-Company', color: 'var(--s4)', values: nd }, { name: 'LinkedIn Easy Apply', color: 'var(--s5)', values: lk }, { name: 'Referred', color: 'var(--s6)', values: rf }, { name: 'Others', color: 'var(--s2)', values: dr }].filter(s => s.values.some(Boolean));
+    const keys = keysFor(cs, d, g), at = new Map(keys.map((k, i) => [k, i])), zero = () => keys.map(() => 0);
+    const s1 = [['Naukri', 1], ['Naukri Direct', 4], ['LinkedIn', 5], ['Referred', 6], ['Others', 2]].map(([ch, k]) => ({ ch, name: LABEL[ch], color: 'var(--s' + k + ')', values: zero(), part: zero() })), byCh = new Map(s1.map(s => [s.ch, s]));   // part: sent by Claude
+    for (const a of trend) { const s = byCh.get(a.channel), i = at.get(bucket(a.applied_on, g)); s.values[i]++; if (a.sent_by === 'Claude') s.part[i]++; }
+    for (const x of dailyOn()) if (x.applied_on >= cs && x.applied_on <= d) byCh.get('Naukri').values[at.get(bucket(x.applied_on, g))] += x.count;
+    for (let i = s1.length; i--;) if (!s1[i].values.some(Boolean)) s1.splice(i, 1);
     hint('c1', trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : ''));
     const met = went.filter(r => r.held_on >= cs), firmSets = keys.map(() => new Set()); for (const r of met) firmSets[at.get(bucket(r.held_on, g))].add(r.co);   // by the date of the round
     const row = met.length ? { name: 'Companies interviewed', color: 'var(--deep)', values: firmSets.map(s => s.size) } : null;
-    JobCharts.legend('c1-legend', row ? [...s1, { ...row, name: row.name + ' (' + num(firms(met)) + ')' }] : s1); JobCharts.draw('c1', { type: 'bar', row, labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
+    const byClaude = s1.reduce((t, s) => t + s.part.reduce((a, b) => a + b, 0), 0);
+    JobCharts.legend('c1-legend', [...s1, ...(byClaude ? [{ name: 'Sent by Claude (' + num(byClaude) + ')', cls: 'stripes', color: '' }] : []), ...(row ? [{ ...row, name: row.name + ' (' + num(firms(met)) + ')' }] : [])]); JobCharts.draw('c1', { type: 'bar', row, labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
     // of the applications sent in each period, how many got a response so far: the same rule as the tiles
     const sentBack = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) }, rejected = (a, x) => has(a, 'rejected', x);
