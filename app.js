@@ -210,8 +210,8 @@
     hint('c1', trendText + (cs >= trackedFrom || !dailyOn().length && !$('fit').value ? '' : $('fit').value ? 'Naukri applications before ' + day(trackedFrom) + ' are left out, because their job titles are not known.' : 'Naukri counts before ' + day(trackedFrom) + ' come from Naukri\'s daily emails and can be slightly low.') + (g === 'week' ? ' Weeks start on Monday.' : ''));
     const met = went.filter(r => r.held_on >= cs), firmSets = keys.map(() => new Set()); for (const r of met) firmSets[at.get(bucket(r.held_on, g))].add(r.co);   // by the date of the round
     const row = met.length ? { name: 'Companies interviewed', color: 'var(--deep)', values: firmSets.map(s => s.size) } : null;
-    const byClaude = s1.reduce((t, s) => t + s.part.reduce((a, b) => a + b, 0), 0);
-    JobCharts.legend('c1-legend', [...s1, ...(byClaude ? [{ name: 'Sent by Claude (' + num(byClaude) + ')', cls: 'stripes', color: '' }] : []), ...(row ? [{ ...row, name: row.name + ' (' + num(firms(met)) + ')' }] : [])]); JobCharts.draw('c1', { type: 'bar', row, labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
+    const byClaude = s1.some(s => s.part.some(Boolean));
+    JobCharts.legend('c1-legend', [...s1, ...(byClaude ? [{ name: 'Sent by Claude', cls: 'stripes', color: '' }] : []), ...(row ? [row] : [])]); JobCharts.draw('c1', { type: 'bar', row, labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
     // of the applications sent in each period, how many got a response so far: the same rule as the tiles
     const sentBack = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) }, rejected = (a, x) => has(a, 'rejected', x);
