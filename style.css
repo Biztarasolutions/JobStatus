@@ -63,3 +63,4 @@ td.rm{width:34px;text-align:right}td .x{font-size:20px;line-height:1;color:var(-
 #apps .w{min-width:104px}#apps td{padding-right:12px}
 
 .compact .top .side{font-size:14px;font-weight:600;color:var(--ink);opacity:.8}.compact .chip .pill{margin-left:4px;font-size:12px}.compact p{flex-wrap:wrap}
+.busyrow{display:flex;flex-wrap:wrap;gap:0 8px}.busy.soft{background:#e6ece9;color:#3d5249}

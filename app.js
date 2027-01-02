@@ -214,7 +214,7 @@
     JobCharts.legend('c1-legend', [...s1, ...(byClaude ? [{ name: 'Sent by Claude', cls: 'stripes', color: '' }] : []), ...(row ? [row] : [])]); JobCharts.draw('c1', { type: 'bar', row, labels: s1.length ? keys.map(k => short(k, g)) : [], series: s1, fmt: num });
 
     // of the applications sent in each period, how many got a response so far: the same rule as the tiles
-    const sentBack = { name: 'Applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) }, rejected = (a, x) => has(a, 'rejected', x);
+    const sentBack = { name: 'Total applied', color: 'var(--applied)', values: keys.map((_, i) => s1.reduce((t, s) => t + s.values[i], 0)) }, rejected = (a, x) => has(a, 'rejected', x);
     const res = $('res').value, [resF, resL] = { viewed: [viewed, VA], resume: [resume, apps.filter(isRes)], contacted: [contacted, apps], shortlisted: [shortlisted, TA], rejected: [rejected, apps] }[res];
     const s2 = CH.map(p => { const v = zero(), all = zero(); for (const a of resL) if (a.channel === p.ch && a.applied_on >= cs) { const i = at.get(bucket(a.applied_on, g)); all[i]++; if (resF(a, last)) v[i]++; } return { name: LABEL[p.ch], color: p.color, values: v, tips: v.map((x, i) => all[i] ? num(x) + ' (' + whole0(100 * x / all[i]) + ')' : '—') }; }).filter(s => s.values.some(Boolean));
     hint('c2', trendText + 'Of the applications you sent in each ' + g + ', how many got this result so far. The soft line is the number you sent, on its own scale.' + (TA.length && cs < trackedFrom ? ' Naukri results are known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
@@ -226,9 +226,12 @@
     const sets = what === 'rounds' ? CH.map(p => [LABEL[p.ch], p.color, went.filter(r => r.ch === p.ch).map(r => r.held_on)]) : what === 'reached' ? FROM.map(p => [p.full, p.color, msgs.filter(p.f).map(m => m.received_on)]) : dated({ viewed, resume, contacted, shortlisted }[what]);
     const s8 = sets.map(([name, color, on]) => { const v = zero(); for (const x of on) if (x && x >= cs && x <= d) v[at.get(bucket(x, g))]++; return { name, color, values: v }; }).filter(s => s.values.some(Boolean));
     const act = keys.map((_, i) => s8.reduce((t, s) => t + s.values[i], 0)), top = Math.max(0, ...act), best = act.flatMap((v, i) => top && v === top ? [short(keys[i], g)] : []);
+    const did = { viewed: 'Viewed by recruiters', resume: 'Resume viewed', contacted: 'Contacted you', shortlisted: 'Shortlisted', rounds: 'Interview rounds', reached: 'Recruiters reached out' }[what], sum = l => num(l.reduce((t, v) => t + v, 0));
+    $('c8-sum').textContent = did + ': ' + sum(act); $('c8-sent').textContent = 'Total applied: ' + sum(sentBack.values);
     $('c8-top').textContent = top ? 'Busiest: ' + best.slice(0, 2).join(', ') + (best.length > 2 ? ' and ' + (best.length - 2) + ' more' : '') + ' (' + num(top) + ')' : '';
     hint('c8', trendText + 'Number of ' + unit + ' by the ' + g + ' they happened, also for applications sent earlier.' + (what !== 'rounds' && what !== 'reached' && TA.length && cs < trackedFrom ? ' Naukri is known only for jobs sent from ' + day(trackedFrom) + ' on.' : ''));
-    JobCharts.legend('c8-legend', [sentBack, ...s8]); JobCharts.draw('c8', { type: 'bar', back: sentBack, labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num });
+    JobCharts.legend('c8-legend', [sentBack, ...s8]); JobCharts.draw('c8', { type: 'bar', back: sentBack, labels: s8.length ? keys.map(k => short(k, g)) : [], series: s8, fmt: num,
+      tip: i => [did + ': ' + num(act[i]), ...s8.filter(s => s.values[i]).map(s => '   ' + s.name + ': ' + num(s.values[i])), 'Total applied that ' + g + ': ' + num(sentBack.values[i])].join('\n') });
 
     // recruiters who reached out, per day, week or month
     const tally = on => { const v = zero(); for (const x of on) if (x >= cs && x <= d) v[at.get(bucket(x, g))]++; return v; }, cnt = f => tally(msgs.filter(f).map(m => m.received_on));
